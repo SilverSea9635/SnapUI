@@ -6,8 +6,7 @@ export type ChatRequest = {
   mode: 'new' | 'adjust';
   attachmentId?: string;
   refreshImageDescription?: boolean;
-  model?: string;
-  modelProfileId?: string;
+  modelProfileId: string;
   referenceWorkId?: number;
 };
 
@@ -30,7 +29,7 @@ class ChatRequestError extends Error {
   }
 }
 
-/** 只处理认证与传输；会话、消息和作品状态由 useChat 按事件更新。 */
+/** 处理认证与传输，由 chatStore 根据事件更新会话、消息和作品状态。 */
 export async function* streamChat(
   request: ChatRequest,
   signal: AbortSignal
@@ -55,7 +54,7 @@ export async function* streamChat(
     response = await send();
   }
   if (!response.ok || !response.body) {
-    throw new ChatRequestError(response.status, await response.text());
+    throw new ChatRequestError(response.status, await response.json().catch(() => undefined));
   }
 
   for await (const event of readChatEvents(response.body)) {
@@ -139,6 +138,10 @@ export function chatErrorMessage(error: unknown): string {
   if (error instanceof ChatRequestError) {
     if (error.status === 401) return '登录已过期，请重新登录后再试。';
     if (error.status === 403) return '暂时无法使用 AI 服务，请检查账号权限后再试。';
+    const detail = error.detail;
+    if (detail && typeof detail === 'object' && 'type' in detail && detail.type === 'model_profile_error') {
+      return '无法使用所选模型，请在模型管理中检查配置后重试。';
+    }
     if (error.status === 429) return 'AI 服务当前请求较多，请稍等片刻后重新发送。';
     if (error.status === 504) return 'AI 服务响应超时，请稍后重新发送消息。';
   }

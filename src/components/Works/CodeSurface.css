@@ -9,7 +9,7 @@
 
 .code-surface__pre {
   margin: 0;
-  padding: 16px 18px;
+  padding: 52px 18px 16px;
   overflow: auto;
   height: 100%;
   font-family: var(--font-mono);
@@ -30,12 +30,13 @@
   right: 10px;
   z-index: 2;
   padding: 4px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  min-height: 32px;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: rgba(13, 17, 23, 0.86);
-  color: #c9d1d9;
+  background: var(--bg-card);
+  color: var(--text);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
 }
@@ -46,6 +47,7 @@
 }
 
 .code-surface__copy[data-copied='true'] {
-  border-color: #3fb950;
-  color: #3fb950;
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
 }

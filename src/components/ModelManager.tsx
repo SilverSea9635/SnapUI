@@ -22,8 +22,18 @@ export function ModelManager() {
   const currentAccount = userId == null ? null : String(userId);
   const visibleProfiles = accountId === currentAccount ? profiles : [];
   useEffect(() => {
-    if (currentAccount) void load(currentAccount);
-  }, [ currentAccount, load ]);
+    if (!currentAccount) return;
+    const unsubscribe = useModelsStore.subscribe((
+      state,
+      previous
+    ) => {
+      if (state.accountId === currentAccount && state.error && state.error !== previous.error) {
+        showToast('error', state.error);
+      }
+    });
+    void load(currentAccount);
+    return unsubscribe;
+  }, [ currentAccount, load, showToast ]);
   const reset = () => {
     setEditingId(undefined);
     setDraft(emptyDraft());
@@ -41,6 +51,11 @@ export function ModelManager() {
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!currentAccount || saving) return;
+    const apiKey = draft.apiKey?.trim();
+    if (!editingId && !apiKey) {
+      showToast('error', '请填写服务商提供的 API Key。');
+      return;
+    }
     setSaving(true);
     try {
       await saveModelProfile({
@@ -48,7 +63,7 @@ export function ModelManager() {
         label:draft.label.trim(),
         baseUrl:draft.baseUrl.trim(),
         modelName:draft.modelName.trim(),
-        apiKey:draft.apiKey?.trim() || undefined
+        apiKey: apiKey || undefined
       }, editingId);
       reset();
       await load(currentAccount);
@@ -95,38 +110,43 @@ export function ModelManager() {
   return <div className="model-manager">
     <section className="profile-section model-manager__list">
       <h2 className="profile-card__section-title">我的模型</h2>
-      <p className="profile-section__desc">保存常用模型，在聊天时直接选择。支持 OpenAI 兼容接口。</p>
-      { error && <div className="auth-card__error">{ error }
+      <p className="profile-section__desc">添加模型和 API Key 后，即可在对话和设计工作台中使用。支持 OpenAI 兼容接口。</p>
+      { accountId === currentAccount && error && (
         <button
+          className="retry-button"
           type="button"
-          onClick={ () => currentAccount && void load(currentAccount) }
-        >重新加载
+          disabled={loading}
+          onClick={() => currentAccount && void load(currentAccount)}
+        >重新加载模型
         </button>
-                 </div> }
+      ) }
       { loading && visibleProfiles.length === 0 ?
         <p className="model-manager__empty">加载中...</p> : visibleProfiles.length === 0 && !error ?
           <p className="model-manager__empty">还没有自定义模型，添加一个作为创作起点。</p> : null }
       { visibleProfiles.map((profile) => <article
-        className="model-entry"
+        className="model-entry button-group-container"
         key={ profile.id }
                                          >
         <div className="model-entry__heading"><h3>{ profile.label }</h3>{ profile.isDefault && <span>默认</span> }</div>
         <p>{ profile.modelName }</p><p className="model-entry__url">{ profile.baseUrl }</p>
         <p className="model-entry__key">API Key：{ profile.keyMask }</p>
-        <div className="model-entry__actions">
+        <div className="model-entry__actions button-group">
           <button
+            className="model-entry__button"
             type="button"
             disabled={ saving || busyId !== null }
             onClick={ () => edit(profile) }
           >编辑
           </button>
           { !profile.isDefault && <button
+            className="model-entry__button"
             type="button"
             disabled={ saving || busyId !== null }
             onClick={ () => void makeDefault(profile) }
                                   >设为默认
                                   </button> }
           <button
+            className="model-entry__button model-entry__button--danger"
             type="button"
             disabled={ saving || busyId !== null }
             onClick={ () => void remove(profile) }
@@ -139,7 +159,7 @@ export function ModelManager() {
       <h2 className="profile-card__section-title">{ editingId ? '编辑模型' : '添加模型' }</h2>
       <p className="profile-section__desc">密钥由服务端加密保存；保存后仅显示掩码。</p>
       <form
-        className="auth-form"
+        className="auth-form button-group-container"
         onSubmit={ save }
       >
         <fieldset
@@ -150,7 +170,7 @@ export function ModelManager() {
             className="auth-form__input"
             required
             maxLength={ 64 }
-            placeholder="例如：我的 DeepSeek"
+            placeholder="例如：我的创作模型"
             value={ draft.label }
             onChange={ (e) => setDraft({ ... draft, label:e.target.value }) }
                                                                                             />
@@ -160,7 +180,7 @@ export function ModelManager() {
             type="url"
             required
             maxLength={ 512 }
-            placeholder="https://api.deepseek.com/v1"
+            placeholder="填写服务商提供的 HTTPS 地址"
             value={ draft.baseUrl }
             onChange={ (e) => setDraft({ ... draft, baseUrl:e.target.value }) }
                                                                                                       />
@@ -199,7 +219,7 @@ export function ModelManager() {
             设为默认模型
           </label>
         </fieldset>
-        <div className="model-entry__actions">
+        <div className="model-entry__actions button-group">
           <button
             className="auth-form__btn"
             type="submit"
@@ -207,6 +227,7 @@ export function ModelManager() {
           >{ saving ? '保存中...' : '保存模型' }
           </button>
           { editingId && <button
+            className="model-entry__button"
             type="button"
             disabled={ saving }
             onClick={ reset }

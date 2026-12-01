@@ -1,30 +1,75 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
-import { fetchModels } from '@/api/chat';
 import { fetchModelProfiles, type ModelProfile } from '@/api/modelProfiles';
+import { useAuthStore } from './auth';
 
 type ModelsState = {
-  platformModels: string[];
-  platformDefault: string;
   profiles: ModelProfile[];
   accountId: string | null;
   error: string | null;
   loading: boolean;
   load: (accountId: string) => Promise<void>;
 };
+
 let revision = 0;
+const emptyProfiles: ModelProfile[] = [];
+export const modelSettingsPath = '/profile?tab=models';
+
 export const useModelsStore = create<ModelsState>((set) => ({
-  platformModels: [], platformDefault: '', profiles: [], accountId: null, error: null, loading: false,
+  profiles: emptyProfiles,
+  accountId: null,
+  error: null,
+  loading: false,
   load: async (accountId) => {
-    const requestRevision = ++revision;
-    set((state) => ({ loading: true, error: null, accountId,
-      ...(state.accountId !== accountId ? { profiles: [], platformModels: [], platformDefault: '' } : {}) }));
-    const [platform, personal] = await Promise.allSettled([fetchModels(), fetchModelProfiles()]);
-    if (requestRevision !== revision) return;
-    set({ loading: false,
-      platformModels: platform.status === 'fulfilled' ? platform.value.models : [],
-      platformDefault: platform.status === 'fulfilled' ? platform.value.default : '',
-      profiles: personal.status === 'fulfilled' ? personal.value.profiles : [],
-      error: personal.status === 'rejected' ? personal.reason.message : null,
-    });
+    if (String(useAuthStore.getState().user?.id) !== accountId) return;
+    const request = ++revision;
+    set((state) => ({
+      accountId,
+      loading: true,
+      error: null,
+      ...(state.accountId !== accountId && { profiles: emptyProfiles }),
+    }));
+    try {
+      const { profiles } = await fetchModelProfiles();
+      if (request === revision) set({ profiles, loading: false });
+    } catch (error) {
+      if (request !== revision) return;
+      set({
+        profiles: emptyProfiles,
+        loading: false,
+        error: error instanceof Error ? error.message : '模型配置加载失败，请重试。',
+      });
+    }
   },
 }));
+
+useAuthStore.subscribe((
+  state,
+  previous
+) => {
+  if (state.user?.id === previous.user?.id && (state.token || !previous.token)) return;
+  revision++;
+  useModelsStore.setState({ accountId: null, profiles: emptyProfiles, error: null, loading: false });
+});
+
+export function preferredModel(profiles: ModelProfile[]) {
+  return profiles.find((profile) => profile.isDefault) ?? profiles[0];
+}
+
+export function usePersonalModels() {
+  const userId = useAuthStore((state) => state.user?.id);
+  const state = useModelsStore();
+  const { load } = state;
+  const accountId = userId == null ? null : String(userId);
+  useEffect(() => {
+    if (accountId) void load(accountId);
+  }, [accountId, load]);
+
+  const current = accountId !== null && state.accountId === accountId;
+  return {
+    profiles: current ? state.profiles : emptyProfiles,
+    error: current ? state.error : null,
+    loading: !current || state.loading,
+    reload: () => { if (accountId) void load(accountId); },
+  };
+}

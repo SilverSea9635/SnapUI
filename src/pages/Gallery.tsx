@@ -77,6 +77,7 @@ function Gallery() {
         if (cancelled) return;
         setData(null);
         setFailed(true);
+        showToast('error', '作品列表加载失败');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -85,10 +86,10 @@ function Gallery() {
     return () => {
       cancelled = true;
     };
-  }, [effectiveSort, q, page, reloadNonce]);
+  }, [effectiveSort, q, page, reloadNonce, showToast]);
 
   const works = data?.works ?? [];
-  // 收藏是唯一会就地改写数据的操作，用独立计数避免与翻页竞态
+  // 收藏变更后重新拉取当前排序的数据。
   const [favoriteToggles, setFavoriteToggles] = useState(0);
 
   useEffect(() => {
@@ -129,7 +130,7 @@ function Gallery() {
       }
 
       const nextFavorited = !work.favorited;
-      // 乐观更新：印章动画要立刻给反馈，失败再回滚
+      // 先更新星标和收藏数，失败时恢复。
       setData((prev) =>
         prev
           ? {
@@ -195,20 +196,16 @@ function Gallery() {
 
   return (
     <div className="gallery-page">
-      {/* ─── 展签：只留标题与一句说明（搜索已移到导航栏） ─── */}
       <header className="gallery-hero">
         <div className="gallery-hero__inner">
-          {/* 页面主标题（保留 h1 以维持语义/SEO） */}
-          <h1 className="gallery-hero__eyebrow">SNAPUI · 作品广场</h1>
-          <p className="gallery-hero__desc">
-            喜欢就收藏。下一版，换你来做。
-          </p>
+          <h1 className="gallery-hero__title">作品广场</h1>
+          {data && !loading && <span className="gallery-total">{q ? `${data.total} 个结果` : `${data.total} 件公开作品`}</span>}
         </div>
       </header>
 
       {/* ─── 结果栏：紧贴导航栏，排序在左、统计在右；搜索词来自地址栏 ─── */}
       <div className="gallery-bar">
-        <div className="gallery-bar__inner">
+        <div className="gallery-bar__inner button-group-container">
           <div
             className="gallery-sort"
             role="tablist"
@@ -234,10 +231,10 @@ function Gallery() {
             </button>
           </div>
 
-          <div className="gallery-bar__meta">
+          <div className="gallery-bar__meta button-group">
             {q ? (
               <span className="gallery-bar__query">
-                搜「{q}」· {data?.total ?? 0} 个结果
+                <span>搜索「{q}」</span>
                 <button
                   className="gallery-bar__clear"
                   onClick={() => handleSearch('')}
@@ -246,17 +243,13 @@ function Gallery() {
                   清空
                 </button>
               </span>
-            ) : (
-              <span className="gallery-bar__stats">
-                <b>{data?.total ?? 0}</b> 件公开作品 · 本页 <b>{pageCounts.favorite}</b> 次收藏 · 本页 <b>{pageCounts.reference}</b> 次被引用
-              </span>
-            )}
+            ) : null}
 
             {token ? (
               <Link
                 className="gallery-bar__mine"
                 to="/works"
-              >我的作品与收藏
+              >我的作品
               </Link>
             ) : null}
 
@@ -268,23 +261,6 @@ function Gallery() {
               title={showPreview ? '收起实时预览（更省性能）' : '展开实时预览'}
               aria-label={showPreview ? '收起实时预览' : '展开实时预览'}
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z" />
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="2.6"
-                />
-              </svg>
               实时预览
               <span
                 className="gallery-bar__switch"
@@ -299,7 +275,7 @@ function Gallery() {
 
       {/* ─── 结果 ─── */}
       <div
-        className="gallery-results"
+        className="gallery-results button-group-container"
         ref={resultsRef}
       >
         {loading ? (
@@ -311,46 +287,18 @@ function Gallery() {
           </div>
         ) : failed ? (
           <div className="gallery-state">
-            <p className="gallery-state__title">作品广场暂时打不开</p>
-            <p className="gallery-state__hint">后端接口没有返回数据，稍后再试一次。</p>
             <button
-              className="gallery-state__btn"
-              onClick={() => setReloadNonce((n) => n + 1)}
+              className="retry-button"
               type="button"
-            >
-              重试
+              onClick={() => setReloadNonce((n) => n + 1)}
+            >重新加载作品
             </button>
           </div>
         ) : works.length === 0 ? (
           <div className="gallery-state">
-            <svg
-              width="42"
-              height="42"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.1"
-              strokeLinecap="round"
-              opacity="0.35"
-              aria-hidden="true"
-            >
-              <rect
-                x="3"
-                y="4"
-                width="18"
-                height="16"
-                rx="2"
-              />
-              <path d="M3 15l5-5 4 4 3-3 6 6" />
-              <circle
-                cx="8.5"
-                cy="8.5"
-                r="1.4"
-              />
-            </svg>
             <p className="gallery-state__title">{q ? '没有匹配的作品' : '广场上还没有公开作品'}</p>
             <p className="gallery-state__hint">
-              {q ? '换个关键词试试，或者清空搜索看全部。' : '在对话里生成组件后，点「发布到广场」就会出现在这里。'}
+              {q ? '试试其他关键词，或清空搜索查看全部作品。' : '在对话中生成组件后，可以将作品发布到广场。'}
             </p>
             {q ? (
               <button
@@ -363,21 +311,17 @@ function Gallery() {
               <Link
                 className="gallery-state__btn"
                 to="/chat"
-              >去生成第一个作品
+              >创建组件
               </Link>
             )}
           </div>
         ) : (
           <>
             <div className={gridClass}>
-              {works.map((
-                work,
-                index
-              ) => (
+              {works.map((work) => (
                 <WorkCard
                   key={work.id}
                   work={work}
-                  index={(page - 1) * PAGE_SIZE + index}
                   showPreview={showPreview}
                   onToggleFavorite={handleToggleFavorite}
                   onTagClick={handleTagClick}
@@ -385,9 +329,10 @@ function Gallery() {
               ))}
             </div>
 
+            <p className="gallery-summary">本页共 {pageCounts.favorite} 次收藏、{pageCounts.reference} 次引用</p>
             {totalPages > 1 ? (
               <nav
-                className="gallery-pager"
+                className="gallery-pager button-group"
                 aria-label="分页"
               >
                 <button

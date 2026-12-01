@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LivePreview } from '@/components/Preview/LivePreview';
 import { CodeSurface } from './CodeSurface';
+import DesignPlayer from '@/design/DesignPlayer';
+import type { DesignManifest } from '@/design/types';
 import './WorkPreviewModal.css';
 
-export function WorkPreviewModal({ code, title, onClose }: { code: string; title: string; onClose: () => void }) {
+export function WorkPreviewModal({ code, title, onClose, manifest, versionId }: { code: string; title: string; onClose: () => void; manifest?: DesignManifest; versionId?: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [showSource, setShowSource] = useState(false);
 
@@ -29,15 +31,15 @@ export function WorkPreviewModal({ code, title, onClose }: { code: string; title
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <header className="work-preview-modal__header">
+      <header className="work-preview-modal__header button-group-container">
         <h2>{title || '作品预览'}</h2>
-        <div className="work-preview-modal__actions">
-          <button
+        <div className="work-preview-modal__actions button-group">
+          {!manifest && <button
             type="button"
             onClick={() => setShowSource((value) => !value)}
-          >
+                        >
             {showSource ? '返回预览' : '查看源码'}
-          </button>
+                        </button>}
           <button
             type="button"
             onClick={onClose}
@@ -48,7 +50,12 @@ export function WorkPreviewModal({ code, title, onClose }: { code: string; title
       </header>
       <div className="work-preview-modal__body">
         <div hidden={showSource}>
-          <LivePreview code={code} />
+          {manifest && versionId ?
+            <DesignPlayer
+              manifest={manifest}
+              versionId={versionId}
+            /> :
+            <LivePreview code={code} />}
         </div>
         {showSource && <div className="work-preview-modal__source"><CodeSurface code={code} /></div>}
       </div>

@@ -100,10 +100,6 @@ function renderPreview(
   };
 
   applyTheme(theme);
-  port.onmessage = ({ data }: MessageEvent<unknown>) => {
-    if (data === 'light' || data === 'dark') applyTheme(data);
-  };
-
   try {
     const evaluate = new Function(
       'React',
@@ -113,6 +109,9 @@ function renderPreview(
     const Component = evaluate(React, routerApi) as React.ComponentType | null;
     if (!Component) throw new Error('源码没有可预览的 React 组件');
 
+    port.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data === 'light' || data === 'dark') applyTheme(data);
+    };
     createRoot(container, { onUncaughtError: reportError }).render(
       <MemoryRouter>
         <FakeBrowser compact={compact}>

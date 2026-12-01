@@ -6,7 +6,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (!token) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search + location.hash, fromState: location.state }}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

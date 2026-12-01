@@ -23,25 +23,23 @@ function Profile() {
     else next.delete('tab');
     setSearchParams(next);
   };
-  const { user, isLoading, error, updateProfile, changePassword, fetchUser } = useAuthStore();
+  const { user, isLoading, updateProfile, changePassword, fetchUser } = useAuthStore();
   const showToast = useUIStore((s) => s.showToast);
 
   // Profile form
   const [ nickname, setNickname ] = useState(user?.nickname ?? '');
   const [ avatarUploading, setAvatarUploading ] = useState(false);
-  const [ avatarError, setAvatarError ] = useState('');
 
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || avatarUploading) return;
-    setAvatarError('');
     if (file.size > 2 * 1024 * 1024) {
-      setAvatarError('头像原图大小不能超过 2MB，请选择较小的图片。');
+      showToast('error', '头像原图大小不能超过 2MB，请选择较小的图片。');
       return;
     }
     if (![ 'image/png', 'image/jpeg', 'image/webp' ].includes(file.type)) {
-      setAvatarError('请选择 PNG、JPEG 或 WebP 图片。');
+      showToast('error', '请选择 PNG、JPEG 或 WebP 图片。');
       return;
     }
     setAvatarUploading(true);
@@ -50,7 +48,7 @@ function Profile() {
       await useAuthStore.getState().uploadAvatar(data, file.type);
       showToast('success', '头像已更新');
     } catch (error) {
-      setAvatarError(error instanceof Error ? error.message : '头像上传失败，请稍后重试');
+      showToast('error', error instanceof Error ? error.message : '头像上传失败，请稍后重试');
     } finally {
       setAvatarUploading(false);
     }
@@ -60,7 +58,7 @@ function Profile() {
   const [ currentPwd, setCurrentPwd ] = useState('');
   const [ newPwd, setNewPwd ] = useState('');
   const [ confirmPwd, setConfirmPwd ] = useState('');
-  const [ pwdError, setPwdError ] = useState('');
+  const [ passwordMismatch, setPasswordMismatch ] = useState(false);
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,19 +66,22 @@ function Profile() {
     if (ok) {
       showToast('success', '个人资料已更新');
       fetchUser();
+    } else {
+      showToast('error', useAuthStore.getState().error || '保存失败，请重试。');
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPwdError('');
+    setPasswordMismatch(false);
 
     if (newPwd.length < 6) {
-      setPwdError('新密码至少 6 位');
+      showToast('error', '新密码至少 6 位');
       return;
     }
     if (newPwd !== confirmPwd) {
-      setPwdError('两次输入的密码不一致');
+      setPasswordMismatch(true);
+      showToast('error', '两次输入的密码不一致');
       return;
     }
 
@@ -90,6 +91,8 @@ function Profile() {
       setCurrentPwd('');
       setNewPwd('');
       setConfirmPwd('');
+    } else {
+      showToast('error', useAuthStore.getState().error || '修改密码失败，请重试。');
     }
   };
 
@@ -129,7 +132,7 @@ function Profile() {
               nickname={ user?.nickname }
             />
           </div>
-          <div><p className="profile-card__eyebrow">个人中心</p>
+          <div>
             <h1 className="profile-card__title">{ user?.nickname || '我的账号' }</h1>
             <p className="profile-card__subtitle">{ user?.email }</p>
           </div>
@@ -174,12 +177,9 @@ function Profile() {
           aria-labelledby="profile-tab-info"
           hidden={ activeTab !== 'info' }
         >
-          { error && <div className="auth-card__error">{ error }</div> }
           <div className="profile-settings">
             <section className="profile-section">
               <h2 className="profile-card__section-title">基本资料</h2>
-              <p className="profile-section__desc">设置昵称与头像，让大家认识你。</p>
-
               {/* ─── Profile Form ─── */ }
               <form
                 className="auth-form"
@@ -203,22 +203,24 @@ function Profile() {
                     className="auth-form__input"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    aria-describedby="avatar-hint"
                     disabled={ avatarUploading || isLoading }
                     onChange={ handleAvatarUpload }
                   />
-                  <span className="profile-avatar-hint">支持 PNG、JPEG、WebP，原图最大 2MB；选择后上传保存。</span>
+                  <span
+                    className="profile-avatar-hint"
+                    id="avatar-hint"
+                  >支持 PNG、JPEG、WebP，原图最大 2MB。选择后自动上传。
+                  </span>
                 </label>
-                { avatarUploading && <p
-                  className="profile-avatar-hint"
-                  role="status"
-                >头像上传中…
-                </p> }
-                { avatarError && <p
-                  className="auth-card__error"
-                  role="alert"
-                >{ avatarError }
-                </p> }
-
+                {avatarUploading && (
+                  <p
+                    className="profile-avatar-hint"
+                    role="status"
+                  >
+                    头像上传中…
+                  </p>
+                )}
                 <button
                   className="auth-form__btn"
                   type="submit"
@@ -231,10 +233,7 @@ function Profile() {
             </section>
             <section className="profile-section">
 
-              <h2 className="profile-card__section-title">账号安全</h2>
-              <p className="profile-section__desc">定期更新密码，保护你的账号与作品。</p>
-
-              { pwdError && <div className="auth-card__error">{ pwdError }</div> }
+              <h2 className="profile-card__section-title">修改密码</h2>
 
               <form
                 className="auth-form"
@@ -259,7 +258,7 @@ function Profile() {
                     type="password"
                     placeholder="至少 6 位"
                     value={ newPwd }
-                    onChange={ (e) => setNewPwd(e.target.value) }
+                    onChange={ (e) => { setNewPwd(e.target.value); setPasswordMismatch(false); } }
                     minLength={ 6 }
                     required
                   />
@@ -272,7 +271,8 @@ function Profile() {
                     type="password"
                     placeholder="再次输入新密码"
                     value={ confirmPwd }
-                    onChange={ (e) => setConfirmPwd(e.target.value) }
+                    aria-invalid={passwordMismatch || undefined}
+                    onChange={ (e) => { setConfirmPwd(e.target.value); setPasswordMismatch(false); } }
                     required
                   />
                 </label>
@@ -295,13 +295,9 @@ function Profile() {
               <span className="profile-card__info-value">{ user?.email }</span>
             </div>
             <div className="profile-card__info-row">
-              <span className="profile-card__info-label">积分余额</span>
-              <span className="profile-card__info-value profile-card__info-value--accent">{ user?.credits }</span>
-            </div>
-            <div className="profile-card__info-row">
               <span className="profile-card__info-label">注册时间</span>
-              <span
-                className="profile-card__info-value">{ user?.created_at ? new Date(user.created_at).toLocaleDateString('zh-CN') : '-' }</span>
+              <span className="profile-card__info-value">{ user?.created_at ? new Date(user.created_at).toLocaleDateString('zh-CN') : '-' }
+              </span>
             </div>
           </div>
         </div>

@@ -69,12 +69,10 @@ body {
   color: var(--text);
   font-size: 13px;
   font-family: var(--font-mono, ui-monospace, monospace);
-  outline: none;
 }
 
 .snapui-fake-browser__url input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
 .snapui-fake-browser__content {

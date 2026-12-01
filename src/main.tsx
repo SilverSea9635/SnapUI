@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './App.css'
+import './components/button-group.css'
 import App from './App.tsx'
 import { initializeWebMcp } from './webmcp'
 

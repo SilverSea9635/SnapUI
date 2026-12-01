@@ -8,7 +8,6 @@ interface User {
   nickname: string;
   email: string;
   avatar?: string;
-  credits: number;
   created_at: string;
 }
 

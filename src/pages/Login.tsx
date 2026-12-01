@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '@/stores';
+import { useAuthStore, useUIStore } from '@/stores';
 import './Auth.css';
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, isLoading, error } = useAuthStore();
+  const { login, isLoading } = useAuthStore();
+  const showToast = useUIStore((state) => state.showToast);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
@@ -14,23 +15,26 @@ function Login() {
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     const ok = await login(email, password);
-    if (ok) {
-      const from = (location.state as { from?: string })?.from || '/';
-      setTimeout(() => {
-        navigate(from, { replace: true });
-      }, 200);
+    if (!ok) {
+      showToast('error', useAuthStore.getState().error || '登录失败，请重试。');
+      return;
     }
+    const { from = '/', fromState } = (location.state ?? {}) as { from?: string; fromState?: unknown };
+    setTimeout(() => {
+      navigate(from, { replace: true, state: fromState });
+    }, 200);
   };
 
   return (
     <div className="auth-page">
       <div className="auth-card">
         <h1 className="auth-card__title">登录 SnapUI</h1>
-        <p className="auth-card__subtitle">欢迎回来，请输入您的账号信息</p>
 
-        {error && <div className="auth-card__error">{error}</div>}
-
-        <form className="auth-form" ref={formRef} onSubmit={handleSubmit}>
+        <form
+          className="auth-form"
+          ref={formRef}
+          onSubmit={handleSubmit}
+        >
           <label className="auth-form__field">
             <span className="auth-form__label">邮箱</span>
             <input
@@ -55,16 +59,30 @@ function Login() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            <Link className="auth-form__forgot" to="/forgot-password">忘记密码？</Link>
+            <Link
+              className="auth-form__forgot"
+              to="/forgot-password"
+            >忘记密码？
+            </Link>
           </label>
 
-          <button className="auth-form__btn" type="submit" disabled={isLoading}>
+          <button
+            className="auth-form__btn"
+            type="submit"
+            disabled={isLoading}
+          >
             {isLoading ? '登录中...' : '登录'}
           </button>
         </form>
 
         <p className="auth-card__footer">
-          还没有账号？<Link to="/register">立即注册</Link>
+          还没有账号？
+          <Link
+            to="/register"
+            state={location.state}
+          >
+            立即注册
+          </Link>
         </p>
       </div>
     </div>

@@ -1,30 +1,66 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CodeSurface } from '@/components/Works/CodeSurface';
 import { useUIStore } from '@/stores';
-import { Chat } from './Chat';
-import { ChatSidebar } from './ChatSidebar';
-import { useChat } from './useChat';
+import { usePersonalModels } from '@/stores/models';
+import { ChatSessionPanel } from './ChatSessionPanel';
+import { ChatConversationSidebar } from './ChatConversationSidebar';
+import { useActiveChatSession, useChatPage } from './useChat';
 import type { ChatComposePayload, ChatRouteState, ReferenceContext } from './types';
 import './ChatPage.css';
 
-/** 页面只处理路由入口、作品引用上下文和布局；会话状态统一由 useChat 管理。 */
+type ActiveChatSessionProps = Pick<ComponentProps<typeof ChatSessionPanel>, 'models' | 'onSendMessage' | 'onLastCodeChange' | 'onPublishWork'> & {
+  conversationId: string | null;
+  loadConversation: (id: string) => Promise<void>;
+  reference: ReferenceContext | null;
+};
+
+function ActiveChatSession({ conversationId, loadConversation, reference, ...chatProps }: ActiveChatSessionProps) {
+  const { messages, isSending, historyStatus, hasOlderMessages, loadOlderMessages, stopGenerating } = useActiveChatSession();
+  const historyUnavailable = historyStatus === 'loading' || historyStatus === 'load-error';
+
+  return (
+    <ChatSessionPanel
+      {...chatProps}
+      messages={messages}
+      sessionKey={conversationId || 'new'}
+      history={{
+        status: historyStatus,
+        hasOlder: hasOlderMessages,
+        loadOlder: loadOlderMessages,
+        retry: () => { if (conversationId) void loadConversation(conversationId); },
+      }}
+      onStop={stopGenerating}
+      disabled={isSending || historyUnavailable}
+      isSending={isSending}
+      referenceMode={Boolean(reference)}
+      showStarterPrompts={!historyUnavailable}
+      welcomeText={reference ? `调整《${reference.title}》` : '对话创作'}
+      welcomeDescription={reference ? '写下要调整的布局、样式或交互。' : '描述组件的布局和交互，或上传一张参考图。'}
+      inputPlaceholder={reference ? '需要调整哪些细节？' : '例如，做一个支持搜索和分页的订单列表。'}
+    />
+  );
+}
+
+/** 页面处理路由入口、作品引用上下文和布局，会话状态由 chatStore 管理。 */
 function ChatPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const showToast = useUIStore((s) => s.showToast);
   const {
-    messages, conversations, conversationId, isSending, isLoadingConversation,
-    sendMessage, stopGenerating, reset, loadConversation, deleteConversation, publishWork,
-  } = useChat();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+    conversations, conversationId, sendMessage, reset, loadConversation, deleteConversation, publishWork,
+  } = useChatPage();
+  const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia('(max-width: 768px)').matches);
   const [reference, setReference] = useState<ReferenceContext | null>(null);
   const [referenceCodeOpen, setReferenceCodeOpen] = useState(false);
   const state = location.state as ChatRouteState;
+  const models = usePersonalModels();
+  const hasModel = models.profiles.length > 0;
 
   // 统一消费首页需求、历史会话和作品引用入口。清理可避免 StrictMode 重复提交。
   useEffect(() => {
     if (!state) return;
+    if ((state.prompt || state.attachment) && !hasModel) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (cancelled) return;
@@ -33,24 +69,32 @@ function ChatPage() {
         reset();
         setReference(state.reference);
         setReferenceCodeOpen(false);
-      } else if (state.prompt) {
-        void sendMessage({ text: state.prompt });
+      } else if (state.prompt || state.attachment) {
+        reset();
+        setReference(null);
+        setReferenceCodeOpen(false);
+        void sendMessage({ text: state.prompt ?? '', attachment: state.attachment });
       } else if (state.conversationId) {
         setReference(null);
+        setReferenceCodeOpen(false);
         void loadConversation(state.conversationId);
       }
     });
     return () => { cancelled = true; };
-  }, [state, navigate, location.pathname, reset, sendMessage, loadConversation]);
+  }, [state, hasModel, navigate, location.pathname, reset, sendMessage, loadConversation]);
 
   const handleNewChat = () => {
+    if (window.matchMedia('(max-width: 768px)').matches) setSidebarOpen(false);
+    if (state?.prompt || state?.attachment) navigate(location.pathname, { replace: true, state: null });
     reset();
     setReference(null);
     setReferenceCodeOpen(false);
   };
 
   const handleSelectConvo = (id: string) => {
+    if (window.matchMedia('(max-width: 768px)').matches) setSidebarOpen(false);
     if (id === conversationId) return;
+    if (state?.prompt || state?.attachment) navigate(location.pathname, { replace: true, state: null });
     setReference(null);
     setReferenceCodeOpen(false);
     void loadConversation(id);
@@ -62,6 +106,14 @@ function ChatPage() {
       referenceWorkId: reference?.workId,
       referenceTitle: reference?.title,
     });
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    try {
+      await deleteConversation(id);
+    } catch {
+      showToast('error', '删除对话失败，请稍后重试');
+    }
   };
 
   // 引用组件产生新代码后，结束引用提示；来源仍保存在这轮用户消息上。
@@ -86,13 +138,13 @@ function ChatPage() {
 
   return (
     <div className="chat-page">
-      <ChatSidebar
+      <ChatConversationSidebar
         conversations={conversations}
         conversationId={conversationId}
         sidebarOpen={sidebarOpen}
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConvo}
-        onDeleteConversation={deleteConversation}
+        onDeleteConversation={handleDeleteConversation}
       />
       {/* ─── Sidebar Toggle ─── */}
       <button
@@ -100,6 +152,8 @@ function ChatPage() {
         onClick={() => setSidebarOpen((v) => !v)}
         type="button"
         aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}
+        aria-expanded={sidebarOpen}
+        aria-controls="chat-sidebar"
       >
         <svg
           width="18"
@@ -112,9 +166,10 @@ function ChatPage() {
         >
           <polyline points={sidebarOpen ? '15 18 9 12 15 6' : '9 18 15 12 9 6'} />
         </svg>
+        <span>对话列表</span>
       </button>
 
-      {/* ─── Main Chat ─── */}
+      {/* ─── Main ChatSessionPanel ─── */}
       <main className="chat-main">
         {reference ? (
           <>
@@ -127,7 +182,7 @@ function ChatPage() {
               <span className="chat-reference__body">
                 <span className="chat-reference__title">正在引用 {reference.author}《{reference.title}》</span>
                 <span className="chat-reference__hint">
-                  描述你要改的地方（配色、布局、文案都行），产出的新组件会自动记到你的作品里。
+                  调整后的组件会保存到你的作品中。
                 </span>
               </span>
               <button
@@ -158,27 +213,14 @@ function ChatPage() {
           </>
         ) : null}
 
-        <Chat
-          messages={messages}
-          sessionKey={conversationId || 'new'}
+        <ActiveChatSession
+          conversationId={conversationId}
+          loadConversation={loadConversation}
+          reference={reference}
+          models={models}
           onSendMessage={handleSendMessage}
-          onStop={stopGenerating}
-          disabled={isSending || isLoadingConversation}
-          isSending={isSending}
-          active
-          referenceMode={Boolean(reference)}
           onLastCodeChange={handleLastCodeChange}
           onPublishWork={handlePublishWork}
-          showStarterPrompts
-          welcomeText={reference ? `引用《${reference.title}》，告诉我你想改什么` : '我是 SnapUI，专注于将想法变为组件'}
-          welcomeDescription={
-            reference
-              ? '例如：把主色换成墨绿、卡片改成两列、标题字号加大一档。我会在原组件基础上改，不会从零重写。'
-              : '上传一张截图、粘贴一段设计稿，或用一句话描述你要的组件，我来生成可运行的代码。'
-          }
-          inputPlaceholder={
-            reference ? '描述要调整的地方，按 Enter 发送' : '描述你想要的组件，或上传截图，按 Enter 发送'
-          }
         />
       </main>
     </div>

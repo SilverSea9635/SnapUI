@@ -30,18 +30,17 @@ export function fetchConversations(
 
 export function fetchConversationDetail(
   conversationId: string,
-  signal?: AbortSignal
+  { before, signal }: { before?: number; signal?: AbortSignal }
 ) {
+  const query = new URLSearchParams({ limit: '20' });
+  if (before !== undefined) query.set('before', String(before));
   return get<{
     conversationId: string;
     title: string;
     createdAt: string;
     messages: ConversationMessage[];
-  }>(`/api/history/${conversationId}`, { signal });
-}
-
-export function fetchModels() {
-  return get<{ models: string[]; default: string }>('/api/models');
+    nextCursor: number | null;
+  }>(`/api/history/${encodeURIComponent(conversationId)}?${query}`, { signal });
 }
 
 export function createConversationApi(

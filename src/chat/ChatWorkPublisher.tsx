@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import { createWork } from '@/api/works';
 import { useUIStore } from '@/stores';
 import { guessTitleFromCode, parseTagsInput } from '@/utils/works';
-import './PublishWorkButton.css';
+import './ChatWorkPublisher.css';
 
-export function PublishWorkButton({ code, messageId, disabled = false }: { code: string; messageId: string | number; disabled?: boolean }) {
+export function ChatWorkPublisher({ code, messageId, disabled = false }: { code: string; messageId: string | number; disabled?: boolean }) {
   const showToast = useUIStore((s) => s.showToast);
   // 手动发布：作品绝不会因为生成而过自动上架，必须由用户在这里确认
   const [publishState, setPublishState] = useState<Record<string, 'idle' | 'saving' | 'done'>>({});
@@ -66,7 +66,7 @@ export function PublishWorkButton({ code, messageId, disabled = false }: { code:
         role="presentation"
       >
         <div
-          className="chat-publish__panel"
+          className="chat-publish__panel button-group-container"
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
@@ -106,7 +106,7 @@ export function PublishWorkButton({ code, messageId, disabled = false }: { code:
             公开到作品广场
           </label>
 
-          <div className="chat-publish__actions">
+          <div className="chat-publish__actions button-group">
             <button
               className="chat-publish__btn"
               onClick={() => setPublishOpen(null)}

@@ -1,0 +1,45 @@
+.design-prototype {
+  width: min(100%, 40rem);
+  margin: auto;
+  padding: clamp(18px, 5vw, 44px);
+  color: var(--text, #242a36);
+  background: var(--bg-card, #fff);
+  font: 15px/1.55 system-ui, sans-serif;
+}
+.design-prototype, .design-prototype * { box-sizing: border-box; }
+.design-prototype section, .design-prototype fieldset { display: grid; gap: 14px; min-width: 0; }
+.design-prototype fieldset { padding: 0; border: 0; margin: 0; }
+.design-prototype h1 { font-size: clamp(22px, 5vw, 32px); line-height: 1.25; margin: 0 0 20px; }
+.design-prototype legend { font-weight: 650; margin: 0 0 12px; padding: 0; }
+.design-prototype p { margin: 0; }
+.design-prototype label { display: grid; gap: 6px; font-weight: 550; }
+.design-prototype :is(input, button, select) { font: inherit; border-radius: 7px; }
+.design-prototype :is(input, select) {
+  max-width: 100%;
+  padding: 10px 12px;
+  color: inherit;
+  border: 1px solid var(--border, #b9c1ce);
+  background: var(--bg-card, #fff);
+}
+.design-prototype input[type="file"] { padding: 8px; }
+.design-prototype button {
+  width: fit-content;
+  min-height: 42px;
+  padding: 8px 20px;
+  border: 0;
+  background: var(--accent, #314d85);
+  color: var(--on-accent, #fff);
+  cursor: pointer;
+}
+.design-prototype :is(button, input, select):focus-visible { outline: 3px solid var(--accent, #617ec5); outline-offset: 2px; }
+.design-prototype :is([role="status"], .design-prototype__required) { color: var(--danger, #933b24); }
+.design-prototype [hidden] { display: none !important; }
+.design-prototype__required { font-size: 0.85em; }
+.design-prototype__filename { font-weight: 400; color: var(--text-secondary, #596273); }
+.design-prototype__simulation {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #cbd2dd);
+  color: var(--text-secondary, #434c5b);
+}
+.design-prototype__simulation select { width: fit-content; padding: 5px 8px; }

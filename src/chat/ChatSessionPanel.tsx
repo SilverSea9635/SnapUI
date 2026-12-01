@@ -1,16 +1,21 @@
 import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { discardImageAttachment, uploadImageAttachment, type ImageAttachment } from '@/api/attachments';
-import { useAuthStore } from '@/stores';
-import { useModelsStore } from '@/stores/models';
-import { AttachmentImage } from './AttachmentImage';
-import { ChatMessages } from './ChatMessages';
-import { formatFileSize, parseAIReply } from './chatUtils';
+import { SelectField } from '@/components/SelectField';
+import { useUIStore } from '@/stores';
+import { modelSettingsPath, preferredModel, type usePersonalModels } from '@/stores/models';
+import { ChatAttachmentImage } from './ChatAttachmentImage';
+import { ChatMessageList } from './ChatMessageList';
+import { COMPONENT_PROMPTS } from './componentPrompts';
+import { Link } from 'react-router-dom';
+import { formatFileSize, parseChatReply, validateScreenshot } from './chatUtils';
 import { readFileAsDataUrl } from '@/utils/file';
-import type { ChatComposePayload, ChatMessage } from './types';
-import './Chat.css';
+import type { ChatComposePayload, ChatHistoryControls, ChatMessage } from './types';
+import './ChatSessionPanel.css';
 
-type ChatProps = {
+type ChatSessionPanelProps = {
   messages: ChatMessage[];
+  models: ReturnType<typeof usePersonalModels>;
+  history: ChatHistoryControls;
   sessionKey?: string;
   onSendMessage?: (payload: ChatComposePayload) => void;
   onStop?: () => void;
@@ -34,15 +39,15 @@ type ChatProps = {
 
 type SelectedImage = { attachment: ImageAttachment; fromHistory?: boolean };
 
-const MAX_IMAGE_SIZE = 2048 * 1024;
-
-export function Chat({
+export function ChatSessionPanel({
   messages,
+  models,
+  history,
   sessionKey = '',
   onSendMessage,
   onStop,
-  welcomeText = '我是 AI 助手，很高兴见到你。',
-  welcomeDescription = '我可以帮你整理思路、回答问题，或继续扩展成真实对话页。',
+  welcomeText = '对话创作',
+  welcomeDescription = '',
   showStarterPrompts = false,
   inputPlaceholder = '输入消息，按 Enter 发送',
   disabled = false,
@@ -51,10 +56,10 @@ export function Chat({
   referenceMode = false,
   onLastCodeChange,
   onPublishWork
-}: ChatProps) {
+}: ChatSessionPanelProps) {
   const [inputMessage, setInputMessage] = useState('');
   const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
-  const [uploadError, setUploadError] = useState('');
+  const showToast = useUIStore((state) => state.showToast);
   const [imageUploading, setImageUploading] = useState(false);
   const [refreshImageDescription, setRefreshImageDescription] = useState(false);
   const uploadEpoch = useRef(0);  // 上传记录版本号
@@ -64,28 +69,21 @@ export function Chat({
     setSelectedImage(null);
     setImageUploading(false);
     setRefreshImageDescription(false);
-    setUploadError('');
     // 切换会话或离开页面后，正在上传的结果失效。
     return () => { uploads.current++; };
   }, [sessionKey]);
   const [selectedMode, setMode] = useState<'new' | 'adjust'>(referenceMode ? 'adjust' : 'new');
-  const user = useAuthStore((s) => s.user);
-  const userId = user?.id;
-  const { platformModels: availableModels, platformDefault, profiles, accountId, load: loadModels } = useModelsStore();
-  const ownProfiles = accountId === String(userId) ? profiles : [];
-  const defaultSelection = ownProfiles.find((profile) => profile.isDefault);
-  const fallbackModel = defaultSelection ? `profile:${defaultSelection.id}` : platformDefault || availableModels[0] || '';
+  const { profiles } = models;
   const [selectedModel, setSelectedModel] = useState('');
-  const modelSelection = selectedModel === 'platform:default' ? selectedModel : selectedModel.startsWith('profile:')
-    ? ownProfiles.some((profile) => `profile:${profile.id}` === selectedModel) ? selectedModel : fallbackModel
-    : availableModels.includes(selectedModel) ? selectedModel : fallbackModel;
+  const model = profiles.find((profile) => profile.id === selectedModel) ?? preferredModel(profiles);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const lastCode = useMemo(() => {
     const lastReply = messages.findLast((message) => message.type === 'ai' && message.content);
-    return lastReply ? parseAIReply(lastReply.content).code : null;
-  }, [messages]);
+    if (!lastReply || (isSending && lastReply === messages.at(-1))) return null;
+    return parseChatReply(lastReply).code;
+  }, [isSending, messages]);
   const hasLastCode = lastCode !== null;
   const mode = referenceMode ? 'adjust' : hasLastCode ? selectedMode : 'new';
 
@@ -100,14 +98,9 @@ export function Chat({
     onLastCodeChange?.(lastCode);
   }, [lastCode, onLastCodeChange]);
 
-  // 拉取可选生成模型列表
-  useEffect(() => {
-    if (userId != null) void loadModels(String(userId));
-  }, [userId, loadModels]);
-
   const canSend = useMemo(
-    () => (inputMessage.trim().length > 0 || selectedImage !== null) && !disabled && !imageUploading,
-    [disabled, imageUploading, inputMessage, selectedImage]
+    () => Boolean(model) && (inputMessage.trim().length > 0 || selectedImage !== null) && !disabled && !imageUploading,
+    [model, disabled, imageUploading, inputMessage, selectedImage]
   );
 
   const handleSelectImage = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -125,16 +118,10 @@ export function Chat({
     setSelectedImage(null);
     setImageUploading(false);
     setRefreshImageDescription(false);
-    setUploadError('');
 
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setUploadError('仅支持 PNG、JPEG、WebP 静态图片。');
-      input.value = '';
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_SIZE) {
-      setUploadError('图片大小不能超过 2MB。');
+    const issue = validateScreenshot(file);
+    if (issue) {
+      showToast('error', issue);
       input.value = '';
       return;
     }
@@ -152,11 +139,10 @@ export function Chat({
       }
       setSelectedImage({ attachment: result.attachment });
       setRefreshImageDescription(false);
-      setUploadError('');
     } catch (error) {
       if (epoch !== uploadEpoch.current) return;
       setSelectedImage(null);
-      setUploadError(error instanceof Error ? error.message : '图片上传失败');
+      showToast('error', error instanceof Error ? error.message : '图片上传失败');
     } finally {
       if (epoch === uploadEpoch.current) {
         setImageUploading(false);
@@ -172,7 +158,6 @@ export function Chat({
     setImageUploading(false);
     setRefreshImageDescription(false);
     setSelectedImage(null);
-    setUploadError('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -180,7 +165,7 @@ export function Chat({
 
   const sendMessage = () => {
     const text = inputMessage.trim();
-    if (!canSend) {
+    if (!canSend || !model) {
       return;
     }
     onSendMessage?.({
@@ -188,12 +173,10 @@ export function Chat({
       attachment: selectedImage?.attachment,
       refreshImageDescription,
       mode,
-      model: modelSelection.startsWith('profile:') ? undefined : modelSelection === 'platform:default' ? undefined : modelSelection || undefined,
-      modelProfileId: modelSelection.startsWith('profile:') ? modelSelection.slice(8) : undefined
+      modelProfileId: model.id
     });
     setInputMessage('');
     clearSelectedImage(true);
-    setUploadError('');
   };
 
   const handleSelectPrompt = (prompt: string) => {
@@ -209,7 +192,6 @@ export function Chat({
     setSelectedImage({ attachment, fromHistory: true });
     setImageUploading(false);
     setRefreshImageDescription(false);
-    setUploadError('');
     setMode(hasLastCode || referenceMode ? 'adjust' : 'new');
     inputRef.current?.focus();
   };
@@ -222,26 +204,28 @@ export function Chat({
   };
 
   return (
-    <section className="chat">
-      <ChatMessages
-        messages={messages}
-        disabled={disabled}
-        isSending={isSending}
-        active={active}
-        welcomeText={welcomeText}
-        welcomeDescription={welcomeDescription}
-        showStarterPrompts={showStarterPrompts}
-        referenceMode={referenceMode}
-        hasLastCode={hasLastCode}
-        imageUploading={imageUploading}
-        onSelectPrompt={handleSelectPrompt}
-        onSelectImage={handleUseImage}
-        onPublishWork={onPublishWork}
-      />
-      <div className="chat__input-area">
+    <section className={messages.length ? 'chat' : 'chat chat--empty'}>
+      <div className="chat__transcript">
+        <ChatMessageList
+          key={sessionKey}
+          messages={messages}
+          history={history}
+          disabled={disabled}
+          isSending={isSending}
+          active={active}
+          welcomeText={welcomeText}
+          welcomeDescription={welcomeDescription}
+          referenceMode={referenceMode}
+          hasLastCode={hasLastCode}
+          imageUploading={imageUploading}
+          onSelectImage={handleUseImage}
+          onPublishWork={onPublishWork}
+        />
+      </div>
+      <div className="chat__input-area button-group-container">
         {selectedImage ? (
           <div className="chat__upload-preview">
-            <AttachmentImage
+            <ChatAttachmentImage
               attachment={selectedImage.attachment}
               className="chat__preview-image"
             />
@@ -285,18 +269,24 @@ export function Chat({
           disabled={disabled}
           onChange={(event) => setInputMessage(event.target.value)}
           onKeyDown={handleInputKeyDown}
+          aria-label="组件需求"
           placeholder={inputPlaceholder}
           ref={inputRef}
           rows={4}
           value={inputMessage}
         />
 
-        <div className="chat__actions">
-          <div className="chat__mode-toggle">
+        <div className="chat__actions button-group">
+          <div
+            className="chat__mode-toggle"
+            role="group"
+            aria-label="创作模式"
+          >
             <button
               className={`chat__mode-btn${mode === 'new' ? ' chat__mode-btn--active' : ''}`}
               onClick={() => setMode('new')}
               disabled={referenceMode}
+              aria-pressed={mode === 'new'}
               title={referenceMode ? '引用调整模式下只能做二次调整' : undefined}
               type="button"
             >
@@ -334,6 +324,7 @@ export function Chat({
               className={`chat__mode-btn${mode === 'adjust' ? ' chat__mode-btn--active' : ''}`}
               onClick={() => setMode('adjust')}
               disabled={!hasLastCode && !referenceMode}
+              aria-pressed={mode === 'adjust'}
               type="button"
             >
               <svg
@@ -366,44 +357,37 @@ export function Chat({
             onClick={() => fileInputRef.current?.click()}
             type="button"
           >
-            上传图片
+            添加参考图
           </button>
-          <span className="chat__hint">支持图片，大小不超过 2MB</span>
-          <label className="chat__model-picker">
-            <span className="chat__model-label">模型</span>
-            <select
-              className="chat__model-select"
+          {model ? (
+            <SelectField
+              className="chat__model-picker"
+              label="模型"
+              value={model.id}
+              options={profiles.map((profile) => ({ value: profile.id, label: profile.label }))}
+              onChange={setSelectedModel}
               disabled={disabled}
-              onChange={(event) => setSelectedModel(event.target.value)}
-              value={modelSelection}
-            >
-              <option value="platform:default">平台默认</option>
-              {availableModels.length > 0 && (
-                <optgroup label="平台模型">
-                  {availableModels.map((model) => (
-                    <option
-                      key={model}
-                      value={model}
-                    >
-                      {model}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {ownProfiles.length > 0 && (
-                <optgroup label="我的模型">
-                  {ownProfiles.map((profile) => (
-                    <option
-                      key={profile.id}
-                      value={`profile:${profile.id}`}
-                    >
-                      {profile.label}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
+            />
+          ) : models.loading ? (
+            <span
+              className="chat__model-setup"
+              role="status"
+            >正在读取模型…
+            </span>
+          ) : models.error ? (
+            <button
+              className="retry-button chat__model-setup"
+              type="button"
+              onClick={models.reload}
+            >重新加载模型
+            </button>
+          ) : (
+            <Link
+              className="chat__model-setup"
+              to={modelSettingsPath}
+            >配置 API Key
+            </Link>
+          )}
           {isSending ? (
             <button
               className="chat__stop-button"
@@ -438,9 +422,30 @@ export function Chat({
           )}
         </div>
 
-        {uploadError ? <p className="chat__error">{uploadError}</p> : null}
+        <p className="chat__hint">支持 PNG、JPEG、WebP，最大 2 MB</p>
       </div>
-
+      {messages.length === 0 && showStarterPrompts && !referenceMode && (
+        <div className="chat__starter-options button-group-container">
+          <div className="chat__starter-heading">
+            <h2>示例需求</h2>
+            <Link to="/gallery">从作品广场引用</Link>
+          </div>
+          <div className="chat__starter-choices button-group">
+            {COMPONENT_PROMPTS.map(template => (
+              <button
+                key={template.title}
+                type="button"
+                className="chat__starter"
+                title={template.desc}
+                disabled={disabled || isSending}
+                onClick={() => handleSelectPrompt(template.prompt)}
+              >
+                {template.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

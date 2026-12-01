@@ -1,29 +1,25 @@
-import hljs from 'highlight.js/lib/core';
-import typescript from 'highlight.js/lib/languages/typescript';
-import 'highlight.js/styles/github-dark.css';
+import { LivePreview } from '@/components/Preview/LivePreview';
 
-hljs.registerLanguage('typescript', typescript);
-
-type SourceModalProps = {
+type ChatFullscreenPreviewModalProps = {
   code: string;
   copied: boolean;
   onCopy: (code: string) => void;
   onClose: () => void;
 };
 
-export function SourceModal({ code, copied, onCopy, onClose }: SourceModalProps) {
+export function ChatFullscreenPreviewModal({ code, copied, onCopy, onClose }: ChatFullscreenPreviewModalProps) {
   return (
     <div
-      className="chat__modal-overlay"
+      className="chat__fullscreen-overlay"
       onClick={onClose}
     >
       <div
-        className="chat__modal"
+        className="chat__fullscreen-modal"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="chat__modal-header">
-          <span className="chat__modal-title">源码</span>
-          <div className="chat__modal-actions">
+        <div className="chat__fullscreen-header button-group-container">
+          <span className="chat__modal-title">组件预览</span>
+          <div className="button-group">
             <button
               className="chat__code-btn"
               onClick={() => onCopy(code)}
@@ -64,7 +60,7 @@ export function SourceModal({ code, copied, onCopy, onClose }: SourceModalProps)
                   <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
                 </svg>
               )}
-              <span>{copied ? '已复制' : '复制'}</span>
+              <span>{copied ? '已复制' : '复制代码'}</span>
             </button>
             <button
               className="chat__modal-close"
@@ -96,12 +92,9 @@ export function SourceModal({ code, copied, onCopy, onClose }: SourceModalProps)
             </button>
           </div>
         </div>
-        <pre className="chat__modal-code">
-          <code
-            className="hljs"
-            dangerouslySetInnerHTML={{ __html: hljs.highlight(code, { language: 'typescript' }).value }}
-          />
-        </pre>
+        <div className="chat__fullscreen-body">
+          <LivePreview code={code}/>
+        </div>
       </div>
     </div>
   );

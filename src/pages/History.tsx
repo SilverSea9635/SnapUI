@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { fetchConversations, deleteConversationApi } from '@/api/chat.ts';
+import { Link, useNavigate } from 'react-router-dom';
+import { fetchConversations } from '@/api/chat.ts';
+import { useChatStore } from '@/chat/chatStore';
 import { useUIStore } from '@/stores';
+import { formatDateTime } from '@/utils/works';
 import './History.css';
 
 type ConversationItem = {
@@ -13,135 +15,152 @@ type ConversationItem = {
 function History() {
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
+  const deleteConversation = useChatStore((s) => s.deleteConversation);
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const pageSize = 20;
 
-  const loadPage = (p: number) => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    fetchConversations(p, pageSize)
+    setFailed(false);
+    fetchConversations(page, pageSize, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         setConversations(data.conversations || []);
         setTotal(data.total || 0);
-        setPage(p);
       })
       .catch(() => {
-        showToast('error', '获取对话历史失败');
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        showToast('error', '对话历史加载失败');
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    loadPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [page, reloadNonce, showToast]);
 
   const totalPages = Math.ceil(total / pageSize);
 
-  const handleDelete = async (
-    id: string,
-    e: React.MouseEvent
-  ) => {
-    e.stopPropagation();
+  const handleDelete = async (convo: ConversationItem) => {
+    if (deletingId || !window.confirm(`删除对话「${convo.title || '新对话'}」？此操作无法撤销。`)) return;
+    setDeletingId(convo.id);
     try {
-      await deleteConversationApi(id);
-      setConversations((prev) => prev.filter((c) => c.id !== id));
-      setTotal((prev) => prev - 1);
+      await deleteConversation(convo.id);
+      if (page > 1 && conversations.length === 1) setPage(page - 1);
+      else setReloadNonce((n) => n + 1);
       showToast('success', '对话已删除');
     } catch {
-      showToast('error', '删除失败');
+      showToast('error', '对话删除失败，请重试');
+    } finally {
+      setDeletingId(null);
     }
-  };
-
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    const now = new Date();
-    const diff = now.getTime() - d.getTime();
-    const dayMs = 86400000;
-
-    if (diff < dayMs && d.getDate() === now.getDate()) {
-      return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-    }
-    if (diff < 2 * dayMs) return '昨天';
-    if (diff < 7 * dayMs) return `${Math.floor(diff / dayMs)}天前`;
-    return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
   };
 
   return (
-    <div className="history-page">
-      <div className="history-container">
-        <div className="history-header">
-          <button className="history-back" onClick={() => navigate(-1)} type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-            返回
-          </button>
+    <main className="history-page">
+      <div className="history-container button-group-container">
+        <button
+          className="history-back"
+          onClick={() => navigate(-1)}
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <line
+              x1="19"
+              y1="12"
+              x2="5"
+              y2="12"
+            />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          返回
+        </button>
+        <header className="history-header">
           <h1 className="history-title">对话历史</h1>
-          <span className="history-count">{total} 条对话</span>
-        </div>
+          {!loading && !failed && <span className="history-count">{total} 条对话</span>}
+        </header>
 
         {loading ? (
-          <div className="history-loading">
-            <div className="history-spinner" />
-            <span>加载中...</span>
-          </div>
+          <p role="status">正在读取对话…</p>
+        ) : failed ? (
+          <button
+            className="retry-button"
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+          >重新加载对话
+          </button>
         ) : conversations.length === 0 ? (
           <div className="history-empty">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity="0.3">
-              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-            </svg>
             <p>暂无对话记录</p>
-            <button className="history-empty-btn" onClick={() => navigate('/chat')} type="button">
+            <Link
+              className="history-empty-btn"
+              to="/chat"
+            >
               开始新对话
-            </button>
+            </Link>
           </div>
         ) : (
           <>
-            <div className="history-list">
+            <ul className="history-list">
               {conversations.map((convo) => (
-                <div
+                <li
                   key={convo.id}
-                  className="history-card"
-                  onClick={() => navigate('/chat', { state: { conversationId: convo.id } })}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate('/chat', { state: { conversationId: convo.id } }); } }}
+                  className="history-row"
                 >
-                  <div className="history-card__icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-                    </svg>
-                  </div>
-                  <div className="history-card__body">
-                    <h3 className="history-card__title">{convo.title || '新对话'}</h3>
-                    <span className="history-card__date">{formatDate(convo.createdAt)}</span>
-                  </div>
-                  <button
-                    className="history-card__delete"
-                    onClick={(e) => handleDelete(convo.id, e)}
-                    type="button"
-                    aria-label="删除对话"
+                  <Link
+                    className="history-row__link"
+                    to="/chat"
+                    state={{ conversationId: convo.id }}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <span>{convo.title || '新对话'}</span>
+                    <time dateTime={convo.createdAt}>{formatDateTime(convo.createdAt)}</time>
+                  </Link>
+                  <button
+                    className="history-row__delete"
+                    onClick={() => void handleDelete(convo)}
+                    disabled={deletingId !== null}
+                    type="button"
+                    aria-label={`删除对话「${convo.title || '新对话'}」`}
+                    title="删除对话"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    >
                       <polyline points="3 6 5 6 21 6" />
                       <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
                     </svg>
                   </button>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
 
             {totalPages > 1 && (
-              <div className="history-pagination">
+              <div className="history-pagination button-group">
                 <button
                   className="history-page-btn"
-                  disabled={page <= 1}
-                  onClick={() => loadPage(page - 1)}
+                  disabled={page <= 1 || deletingId !== null}
+                  onClick={() => setPage(page - 1)}
                   type="button"
                 >
                   上一页
@@ -149,8 +168,8 @@ function History() {
                 <span className="history-page-info">{page} / {totalPages}</span>
                 <button
                   className="history-page-btn"
-                  disabled={page >= totalPages}
-                  onClick={() => loadPage(page + 1)}
+                  disabled={page >= totalPages || deletingId !== null}
+                  onClick={() => setPage(page + 1)}
                   type="button"
                 >
                   下一页
@@ -160,7 +179,7 @@ function History() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

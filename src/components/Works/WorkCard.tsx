@@ -4,36 +4,35 @@ import { WorkPreviewModal } from './WorkPreviewModal';
 import { Link } from 'react-router-dom';
 import { PreviewFrame } from './PreviewFrame';
 import type { Work } from '@/api/works';
-import { formatRelativeTime, normalizeTags } from '@/utils/works';
+import { formatRelativeTime, gallerySearchPath, normalizeTags } from '@/utils/works';
 import './WorkCard.css';
 
 type Props = {
   work: Work;
   /** 点击收藏：父级负责乐观更新与失败回滚 */
   onToggleFavorite?: (work: Work) => void;
-  /** 列表中的序号，用于渲染「№ 03」式藏品编号 */
-  index?: number;
   /** 是否展示预览（广场上可一键收起全部预览以省性能） */
   showPreview?: boolean;
   onTagClick?: (tag: string) => void;
 };
 
-function WorkCardBase({ work, onToggleFavorite, index = 0, showPreview = true, onTagClick }: Props) {
+function WorkCardBase({ work, onToggleFavorite, showPreview = true, onTagClick }: Props) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const tags = normalizeTags(work.tags);
-  const badgeNo = `№ ${String(index + 1).padStart(2, '0')}`;
 
   return (
-    <article className="work-card">
-      {showPreview ? (
+    <article className={showPreview ? 'work-card' : 'work-card work-card--compact'}>
+      {showPreview && (
         <div className="work-card__preview">
           <div inert>
             <PreviewFrame
+              manifest={work.manifest}
+              versionId={work.versionId}
               code={work.sourceCode}
               title={work.title}
               lazy
               bare
-              height={220}
+              height={240}
             />
           </div>
           <button
@@ -42,28 +41,32 @@ function WorkCardBase({ work, onToggleFavorite, index = 0, showPreview = true, o
             aria-label={`放大预览《${work.title}》`}
             onClick={() => setPreviewOpen(true)}
           >
-            <span>⤢ 放大预览</span>
+            <span>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="M14 4h6v6M10 20H4v-6m16-10-7 7M4 20l7-7" />
+              </svg>
+            </span>
           </button>
         </div>
-      ) : (
-        <Link
-          className="work-card__plain"
-          to={`/works/${work.id}`}
-        >
-          <span className="work-card__plain-mark">{badgeNo}</span>
-          <span className="work-card__plain-title">{work.title}</span>
-          <span className="work-card__plain-hint">点开查看预览与源码</span>
-        </Link>
       )}
 
       <div className="work-card__body">
         <div className="work-card__head">
-          <span className="work-card__no">{badgeNo}</span>
-          <Link
-            className="work-card__title"
-            to={`/works/${work.id}`}
-          >{work.title}
-          </Link>
+          <h3 className="work-card__heading">
+            <Link
+              className="work-card__title"
+              to={`/works/${work.id}`}
+            >{work.title}
+            </Link>
+          </h3>
 
           <button
             className={`work-card__stamp${work.favorited ? ' is-on' : ''}`}
@@ -74,8 +77,8 @@ function WorkCardBase({ work, onToggleFavorite, index = 0, showPreview = true, o
             title={work.favorited ? '取消收藏' : '收藏'}
           >
             <svg
-              width="13"
-              height="13"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill={work.favorited ? 'currentColor' : 'none'}
               stroke="currentColor"
@@ -87,24 +90,6 @@ function WorkCardBase({ work, onToggleFavorite, index = 0, showPreview = true, o
             <span>{work.favoriteCount}</span>
           </button>
         </div>
-
-        {work.description ? <p className="work-card__desc">{work.description}</p> : null}
-
-        {tags.length > 0 ? (
-          <ul className="work-card__tags">
-            {tags.map((tag) => (
-              <li key={tag}>
-                <button
-                  className="work-card__tag"
-                  onClick={() => onTagClick?.(tag)}
-                  type="button"
-                >
-                  #{tag}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
 
         <div className="work-card__foot">
           <span className="work-card__author">
@@ -126,21 +111,43 @@ function WorkCardBase({ work, onToggleFavorite, index = 0, showPreview = true, o
           </time>
         </div>
 
+        {work.description ? <p className="work-card__desc">{work.description}</p> : null}
+
+        {tags.length > 0 ? (
+          <ul className="work-card__tags">
+            {tags.map((tag) => (
+              <li key={tag}>
+                {onTagClick ? (
+                  <button
+                    className="work-card__tag"
+                    onClick={() => onTagClick(tag)}
+                    type="button"
+                  >#{tag}
+                  </button>
+                ) : (
+                  <Link
+                    className="work-card__tag"
+                    to={gallerySearchPath(tag)}
+                  >#{tag}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         {work.sourceWork ? (
           <Link
             className="work-card__lineage"
             to={`/works/${work.sourceWork.id}`}
           >
-            <span
-              className="work-card__lineage-mark"
-              aria-hidden="true"
-            >↳
-            </span>
             引用自 {work.sourceWork.author?.nickname}《{work.sourceWork.title}》
           </Link>
         ) : null}
       </div>
       {previewOpen && <WorkPreviewModal
+        manifest={work.manifest}
+        versionId={work.versionId}
         code={work.sourceCode}
         title={work.title}
         onClose={() => setPreviewOpen(false)}

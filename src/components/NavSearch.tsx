@@ -75,7 +75,8 @@ export function NavSearch() {
           }
           if (e.key === 'Escape') clear();
         }}
-        placeholder="搜作品、标签，回车搜索…"
+        placeholder="搜索作品或标签"
+        enterKeyHint="search"
         aria-label="搜索作品"
       />
       {/* 显隐由 CSS 的 :placeholder-shown 控制（空值时隐藏），无需 React 状态 */}

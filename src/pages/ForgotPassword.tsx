@@ -1,51 +1,52 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '@/stores';
+import { useAuthStore, useUIStore } from '@/stores';
 import './Auth.css';
 
 function ForgotPassword() {
   const navigate = useNavigate();
-  const { forgotPassword, resetPassword, isLoading, error } = useAuthStore();
+  const { forgotPassword, resetPassword, isLoading } = useAuthStore();
+  const showToast = useUIStore((state) => state.showToast);
   const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [localError, setLocalError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalError('');
     const ok = await forgotPassword(email);
     if (ok) {
       setStep(2);
-      setSuccess('验证码已发送到您的邮箱，请查收');
+      showToast('success', '验证码已发送到您的邮箱，请查收');
+    } else {
+      showToast('error', useAuthStore.getState().error || '验证码发送失败，请重试。');
     }
   };
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalError('');
-    setSuccess('');
+    setPasswordMismatch(false);
 
     if (newPassword !== confirm) {
-      setLocalError('两次输入的密码不一致');
+      setPasswordMismatch(true);
+      showToast('error', '两次输入的密码不一致');
       return;
     }
     if (newPassword.length < 6) {
-      setLocalError('密码至少需要 6 位');
+      showToast('error', '密码至少需要 6 位');
       return;
     }
 
     const ok = await resetPassword(email, code, newPassword);
     if (ok) {
-      setSuccess('密码重置成功，即将跳转到登录页...');
+      showToast('success', '密码重置成功，即将跳转到登录页...');
       setTimeout(() => navigate('/login', { replace: true }), 1500);
+    } else {
+      showToast('error', useAuthStore.getState().error || '密码重置失败，请重试。');
     }
   };
-
-  const displayError = localError || error;
 
   return (
     <div className="auth-page">
@@ -55,11 +56,11 @@ function ForgotPassword() {
           {step === 1 ? '输入您的注册邮箱，我们将发送验证码' : '输入验证码和新密码'}
         </p>
 
-        {displayError && <div className="auth-card__error">{displayError}</div>}
-        {success && <div className="auth-card__success">{success}</div>}
-
         {step === 1 ? (
-          <form className="auth-form" onSubmit={handleSendCode}>
+          <form
+            className="auth-form"
+            onSubmit={handleSendCode}
+          >
             <label className="auth-form__field">
               <span className="auth-form__label">邮箱</span>
               <input
@@ -72,12 +73,19 @@ function ForgotPassword() {
               />
             </label>
 
-            <button className="auth-form__btn" type="submit" disabled={isLoading}>
+            <button
+              className="auth-form__btn"
+              type="submit"
+              disabled={isLoading}
+            >
               {isLoading ? '发送中...' : '发送验证码'}
             </button>
           </form>
         ) : (
-          <form className="auth-form" onSubmit={handleReset}>
+          <form
+            className="auth-form button-group-container"
+            onSubmit={handleReset}
+          >
             <label className="auth-form__field">
               <span className="auth-form__label">验证码</span>
               <input
@@ -98,7 +106,7 @@ function ForgotPassword() {
                 type="password"
                 placeholder="至少 6 位新密码"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => { setNewPassword(e.target.value); setPasswordMismatch(false); }}
                 minLength={6}
                 required
               />
@@ -111,26 +119,32 @@ function ForgotPassword() {
                 type="password"
                 placeholder="再次输入新密码"
                 value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
+                aria-invalid={passwordMismatch || undefined}
+                onChange={(e) => { setConfirm(e.target.value); setPasswordMismatch(false); }}
                 required
               />
             </label>
 
-            <button className="auth-form__btn" type="submit" disabled={isLoading}>
-              {isLoading ? '重置中...' : '重置密码'}
-            </button>
-
-            <button
-              className="auth-form__btn auth-form__btn--secondary"
-              type="button"
-              onClick={() => {
-                setStep(1);
-                setLocalError('');
-                setSuccess('');
-              }}
-            >
-              返回上一步
-            </button>
+            <div className="auth-form__actions button-group">
+              <button
+                className="auth-form__btn"
+                type="submit"
+                disabled={isLoading}
+              >
+                {isLoading ? '重置中...' : '重置密码'}
+              </button>
+              <button
+                className="auth-form__btn auth-form__btn--secondary"
+                type="button"
+                onClick={() => {
+                  setStep(1);
+                  setPasswordMismatch(false);
+                  useAuthStore.getState().clearError();
+                }}
+              >
+                返回上一步
+              </button>
+            </div>
           </form>
         )}
 

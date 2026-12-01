@@ -2,8 +2,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Conversation } from '@/api/chat';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuthStore, useUIStore } from '@/stores';
+import { useChatStore } from './chatStore';
 
-type ChatSidebarProps = {
+type ChatConversationSidebarProps = {
   conversations: Conversation[];
   conversationId: string | null;
   sidebarOpen: boolean;
@@ -12,9 +13,26 @@ type ChatSidebarProps = {
   onDeleteConversation: (id: string) => Promise<void>;
 };
 
-export function ChatSidebar({
+function ConversationGenerationStatus({ id }: { id: string }) {
+  const status = useChatStore((state) => {
+    const session = state.sessions.get(id);
+    if (!session || session.fromHistory) return null;
+    return session.generation ? 'generating' : 'finished';
+  });
+  if (!status) return null;
+
+  return (
+    <span
+      className={`chat-sidebar__item-status chat-sidebar__item-status--${status}`}
+      role="img"
+      aria-label={status === 'generating' ? '正在生成' : '生成已结束'}
+    />
+  );
+}
+
+export function ChatConversationSidebar({
   conversations, conversationId, sidebarOpen, onNewChat, onSelectConversation, onDeleteConversation,
-}: ChatSidebarProps) {
+}: ChatConversationSidebarProps) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -26,7 +44,11 @@ export function ChatSidebar({
   };
 
   return (
-    <aside className={`chat-sidebar${sidebarOpen ? '' : ' chat-sidebar--collapsed'}`}>
+    <aside
+      id="chat-sidebar"
+      className={`chat-sidebar${sidebarOpen ? '' : ' chat-sidebar--collapsed'}`}
+      inert={!sidebarOpen}
+    >
       <div className="chat-sidebar__header">
         <button
           className="chat-sidebar__new-btn"
@@ -59,37 +81,45 @@ export function ChatSidebar({
         </button>
       </div>
 
-      <div className="chat-sidebar__list">
+      <div className="chat-sidebar__list button-group-container">
         {conversations.length === 0 ? (
           <p className="chat-sidebar__empty">暂无对话记录</p>
         ) : (
           conversations.map((convo) => (
-            <button
+            <div
               key={convo.id}
-              className={`chat-sidebar__item${convo.id === conversationId ? ' chat-sidebar__item--active' : ''}`}
-              type="button"
-              onClick={() => onSelectConversation(convo.id)}
+              className={`chat-sidebar__row button-group${convo.id === conversationId ? ' chat-sidebar__row--active' : ''}`}
             >
-              <svg
-                className="chat-sidebar__item-icon"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
+              <button
+                className="chat-sidebar__item"
+                aria-current={convo.id === conversationId ? 'true' : undefined}
+                type="button"
+                onClick={() => onSelectConversation(convo.id)}
               >
-                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-              </svg>
-              <span className="chat-sidebar__item-title">{convo.title || '新对话'}</span>
-              <span
+                <svg
+                  className="chat-sidebar__item-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                >
+                  <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                </svg>
+                <span className="chat-sidebar__item-title">{convo.title || '新对话'}</span>
+                <ConversationGenerationStatus id={convo.id} />
+              </button>
+              <button
                 className="chat-sidebar__item-delete"
-                role="button"
-                tabIndex={0}
-                aria-label="删除对话"
-                onClick={(e) => { e.stopPropagation(); void onDeleteConversation(convo.id); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void onDeleteConversation(convo.id); } }}
+                type="button"
+                aria-label={`删除对话「${convo.title || '新对话'}」`}
+                onClick={() => {
+                  if (window.confirm(`删除对话「${convo.title || '新对话'}」？聊天记录将无法恢复。`)) {
+                    void onDeleteConversation(convo.id);
+                  }
+                }}
               >
                 <svg
                   width="14"
@@ -115,8 +145,8 @@ export function ChatSidebar({
                     y2="17"
                   />
                 </svg>
-              </span>
-            </button>
+              </button>
+            </div>
           ))
         )}
       </div>
@@ -127,7 +157,7 @@ export function ChatSidebar({
       >查看全部对话 →
       </Link>
 
-      <div className="chat-sidebar__footer">
+      <div className="chat-sidebar__footer button-group-container">
         <Link
           to="/profile"
           className="chat-sidebar__user"
@@ -143,7 +173,7 @@ export function ChatSidebar({
             <span className="chat-sidebar__user-email">{user?.email || ''}</span>
           </div>
         </Link>
-        <div className="chat-sidebar__footer-actions">
+        <div className="button-group">
           <button
             className="chat-sidebar__icon-btn"
             onClick={toggleTheme}

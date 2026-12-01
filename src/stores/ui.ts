@@ -10,7 +10,7 @@ interface Toast {
 
 interface UIState {
   theme: Theme;
-  toast: Toast | null;
+  toasts: Toast[];
 
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
@@ -19,7 +19,7 @@ interface UIState {
     message: string,
     duration?: number
   ) => void;
-  hideToast: () => void;
+  hideToast: (id: number) => void;
 }
 
 function getInitialTheme(): Theme {
@@ -34,10 +34,14 @@ function applyTheme(theme: Theme) {
 }
 
 let toastId = 0;
+const maxToasts = 4;
 
-export const useUIStore = create<UIState>((set) => ({
+export const useUIStore = create<UIState>((
+  set,
+  get
+) => ({
   theme: getInitialTheme(),
-  toast: null,
+  toasts: [],
 
   toggleTheme: () => {
     set((state) => {
@@ -55,17 +59,18 @@ export const useUIStore = create<UIState>((set) => ({
   showToast: (
     type,
     message,
-    duration = 3000
+    duration
   ) => {
+    const { toasts, hideToast } = get();
+    if (!message.trim() || toasts.some((toast) => toast.type === type && toast.message === message)) return;
     const id = ++toastId;
-    set({ toast: { id, type, message } });
-    setTimeout(() => {
-      set((state) => {
-        if (state.toast?.id === id) return { toast: null };
-        return state;
-      });
-    }, duration);
+    set({ toasts: [...toasts, { id, type, message }].slice(-maxToasts) });
+    const timeout = duration ?? (type === 'error' || type === 'warning' ? 7000 : 4500);
+    setTimeout(() => hideToast(id), timeout);
   },
 
-  hideToast: () => set({ toast: null }),
+  hideToast: (id) => set((state) => {
+    if (!state.toasts.some((toast) => toast.id === id)) return state;
+    return { toasts: state.toasts.filter((toast) => toast.id !== id) };
+  }),
 }));

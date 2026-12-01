@@ -1,24 +1,26 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '@/stores';
+import { useAuthStore, useUIStore } from '@/stores';
 import './Auth.css';
 
 function Register() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { register, isLoading, error } = useAuthStore();
+  const { register, isLoading } = useAuthStore();
+  const showToast = useUIStore((state) => state.showToast);
   const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [localError, setLocalError] = useState('');
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalError('');
+    setPasswordMismatch(false);
     if (password !== confirm) {
-      setLocalError('两次输入的密码不一致');
+      setPasswordMismatch(true);
+      showToast('error', '两次输入的密码不一致');
       return;
     }
     const ok = await register(email, password, nickname);
@@ -37,25 +39,26 @@ function Register() {
       form.target = originalTarget;
       form.removeAttribute('action');
 
-      const from = (location.state as { from?: string })?.from || '/';
+      const { from = '/', fromState } = (location.state ?? {}) as { from?: string; fromState?: unknown };
       setTimeout(() => {
         iframe.remove();
-        navigate(from, { replace: true });
+        navigate(from, { replace: true, state: fromState });
       }, 200);
+    } else {
+      showToast('error', useAuthStore.getState().error || '注册失败，请重试。');
     }
   };
-
-  const displayError = localError || error;
 
   return (
     <div className="auth-page">
       <div className="auth-card">
         <h1 className="auth-card__title">注册 SnapUI</h1>
-        <p className="auth-card__subtitle">创建账号，开始使用 AI 组件生成</p>
 
-        {displayError && <div className="auth-card__error">{displayError}</div>}
-
-        <form className="auth-form" ref={formRef} onSubmit={handleSubmit}>
+        <form
+          className="auth-form"
+          ref={formRef}
+          onSubmit={handleSubmit}
+        >
           <label className="auth-form__field">
             <span className="auth-form__label">昵称</span>
             <input
@@ -90,7 +93,7 @@ function Register() {
               name="password"
               placeholder="至少 6 位密码"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setPasswordMismatch(false); }}
               minLength={6}
               required
             />
@@ -104,18 +107,29 @@ function Register() {
               name="confirm_password"
               placeholder="再次输入密码"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              aria-invalid={passwordMismatch || undefined}
+              onChange={(e) => { setConfirm(e.target.value); setPasswordMismatch(false); }}
               required
             />
           </label>
 
-          <button className="auth-form__btn" type="submit" disabled={isLoading}>
+          <button
+            className="auth-form__btn"
+            type="submit"
+            disabled={isLoading}
+          >
             {isLoading ? '注册中...' : '注册'}
           </button>
         </form>
 
         <p className="auth-card__footer">
-          已有账号？<Link to="/login">立即登录</Link>
+          已有账号？
+          <Link
+            to="/login"
+            state={location.state}
+          >
+            立即登录
+          </Link>
         </p>
       </div>
     </div>

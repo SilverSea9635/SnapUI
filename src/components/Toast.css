@@ -1,41 +1,75 @@
-/* ─── Toast ─── */
-.toast {
+.toast-stack {
   position: fixed;
-  top: 4.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 200;
-  padding: 0.65rem 1.2rem;
+  inset: calc(1rem + env(safe-area-inset-top, 0px)) 1rem auto;
+  z-index: 400;
+  display: grid;
+  justify-items: center;
+  gap: var(--tool-gap);
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: var(--tool-gap);
+  align-items: start;
+  width: max-content;
+  max-width: min(33rem, 100%);
+  padding: 4px 4px 4px 12px;
   border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  white-space: nowrap;
+  background: var(--bg-elevated);
+  color: var(--text);
   box-shadow: var(--shadow-md);
-  animation: toast-in 0.3s ease both;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  pointer-events: auto;
+  animation: toast-in 160ms ease-out both;
 }
 
-/* 关键帧必须自带 translateX(-50%)，否则会覆盖上面的水平居中位移 */
+.toast__icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 8px;
+  color: var(--accent);
+}
+
+.toast--error .toast__icon { color: var(--danger); }
+.toast--warning .toast__icon { color: var(--warning); }
+.toast--success .toast__icon { color: var(--success); }
+
+.toast__message {
+  padding-block: 7px;
+  max-height: 18dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.toast-stack .toast .toast__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.toast-stack .toast .toast__close:hover,
+.toast-stack .toast .toast__close:focus-visible {
+  background: var(--bg-card-hover);
+}
+
+.toast__close:focus-visible { outline-offset: -2px; }
+
 @keyframes toast-in {
-  from { opacity: 0; transform: translate(-50%, 16px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.toast--success {
-  background: #16a34a;
-  color: #fff;
-}
-
-.toast--error {
-  background: #dc2626;
-  color: #fff;
-}
-
-.toast--info {
-  background: var(--accent);
-  color: #fff;
-}
-
-.toast--warning {
-  background: #ca8a04;
-  color: #fff;
+@media (pointer: coarse) {
+  .toast-stack .toast .toast__close { width: 44px; height: 44px; }
 }

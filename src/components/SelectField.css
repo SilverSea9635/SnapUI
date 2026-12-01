@@ -1,0 +1,103 @@
+.select-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.select-field__label {
+  font-size: 0.84rem;
+}
+
+.select-field__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 0.88rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.select-field__trigger:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.select-field__trigger:hover:not(:disabled),
+.select-field__trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.select-field__trigger[aria-expanded='true'] {
+  outline: var(--focus-ring);
+}
+
+.select-field__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-field__chevron {
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--text-secondary);
+  transform: translateY(-25%) rotate(45deg);
+}
+
+.select-field__trigger[aria-expanded='true'] .select-field__chevron {
+  transform: translateY(25%) rotate(225deg);
+}
+
+.select-field__popup {
+  position: fixed;
+  z-index: 250;
+  visibility: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: 0.88rem;
+}
+
+.select-field__popup [role='option'] {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.select-field__popup [aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.select-field__popup [data-active],
+.select-field__popup [role='option']:hover {
+  background: var(--bg-card-hover);
+}
+
+.select-field__group {
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.55rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}

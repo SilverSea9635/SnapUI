@@ -4,10 +4,14 @@ import { CodeSurface } from './CodeSurface';
 import { useInView } from './useInView';
 import { countCodeLines } from '@/utils/works';
 import { WorkThumbnail } from './WorkThumbnail';
+import DesignPlayer from '@/design/DesignPlayer';
+import type { DesignManifest } from '@/design/types';
 import './PreviewFrame.css';
 
 type Props = {
   code: string;
+  manifest?: DesignManifest;
+  versionId?: string;
   title?: string;
   /** 是否延迟到进入视口才编译（广场卡片开启，详情页关闭） */
   lazy?: boolean;
@@ -20,12 +24,11 @@ type Props = {
   bare?: boolean;
 };
 
-/**
- * 作品展台：假浏览器外框 + 预览/源码切换。
- * 广场卡片、我的作品、作品详情共用这一个组件，保证三处呈现完全一致。
- */
+/** 列表展示缩略图，作品详情可切换实时预览与源码。 */
 export function PreviewFrame({
   code,
+  manifest,
+  versionId,
   title,
   lazy = false,
   initialView = 'preview',
@@ -37,49 +40,53 @@ export function PreviewFrame({
 
   const shouldRender = !lazy || inView;
   const previewHeight = height === 'auto' ? undefined : height;
+  if (manifest && versionId) {
+    return (
+      <div
+        ref={ref}
+        className="preview-frame__stage"
+        style={{ height: previewHeight, overflow: 'auto' }}
+      >
+        {shouldRender && <DesignPlayer
+          manifest={manifest}
+          versionId={versionId}
+                         />}
+      </div>
+    );
+  }
 
   return (
     <div
       className={`preview-frame${bare ? ' preview-frame--bare' : ''}`}
       ref={ref}
     >
-      {!bare && <div className="preview-frame__chrome">
-        {bare ? null : (
-          <>
-            <span
-              className="preview-frame__dots"
-              aria-hidden="true"
+      {!bare && (
+        <div className="preview-frame__toolbar">
+          <div
+            className="preview-frame__toggle"
+            role="group"
+            aria-label={title ? `《${title}》显示内容` : '显示内容'}
+          >
+            <button
+              className="preview-frame__toggle-btn"
+              onClick={() => setView('preview')}
+              aria-pressed={view === 'preview'}
+              type="button"
             >
-              <i /><i /><i />
-            </span>
-            <span className="preview-frame__title">{title || 'Component.tsx'}</span>
-          </>
-        )}
-        <span
-          className="preview-frame__toggle"
-          role="tablist"
-          aria-label="预览或源码"
-        >
-          <button
-            className={`preview-frame__toggle-btn${view === 'preview' ? ' is-active' : ''}`}
-            onClick={() => setView('preview')}
-            role="tab"
-            aria-selected={view === 'preview'}
-            type="button"
-          >
-            预览
-          </button>
-          <button
-            className={`preview-frame__toggle-btn${view === 'source' ? ' is-active' : ''}`}
-            onClick={() => setView('source')}
-            role="tab"
-            aria-selected={view === 'source'}
-            type="button"
-          >
-            源码
-          </button>
-        </span>
-                </div>}
+              预览
+            </button>
+            <button
+              className="preview-frame__toggle-btn"
+              onClick={() => setView('source')}
+              aria-pressed={view === 'source'}
+              type="button"
+            >
+              源码
+            </button>
+          </div>
+          {view === 'source' && <span className="preview-frame__lines">{countCodeLines(code)} 行</span>}
+        </div>
+      )}
 
       <div
         className="preview-frame__stage"
@@ -105,13 +112,6 @@ export function PreviewFrame({
           </div>
         )}
       </div>
-
-      {bare ? null : (
-        <div className="preview-frame__meta">
-          <span className="preview-frame__lines">{countCodeLines(code)} 行</span>
-          <span className="preview-frame__hint">在沙箱内存路由中运行</span>
-        </div>
-      )}
     </div>
   );
 }

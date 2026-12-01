@@ -1,0 +1,18 @@
+.button-group-container {
+  container: button-group / inline-size;
+}
+
+.button-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--action-gap);
+  min-width: 0;
+  max-width: 100%;
+}
+
+@container button-group (max-width: 320px) {
+  .button-group {
+    gap: var(--action-gap-compact);
+  }
+}

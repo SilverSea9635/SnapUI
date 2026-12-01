@@ -1,116 +1,63 @@
-/* ─── 作品展台（PreviewFrame）───
-   设计意图：不做第二个「假浏览器」——生成组件自带浏览器外框（LivePreview），
-   这里只提供一层展柜：黄铜细边的标题牌 + 内嵌舞台 + 底部木牌式元信息。 */
-
 .preview-frame {
-  position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-  transition: border-color 0.2s ease, box-shadow 0.25s ease;
+  border-radius: 12px;
 }
 
-.preview-frame:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  box-shadow: var(--shadow-md);
-}
-
-/* ─── 标题牌 ─── */
-.preview-frame__chrome {
+.preview-frame__toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  justify-content: space-between;
+  gap: 16px;
+  padding-inline: 12px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, var(--bg-card-hover), var(--bg-card));
 }
 
-.preview-frame__dots {
-  display: inline-flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.preview-frame__dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--border);
-}
-
-.preview-frame__dots i:first-child {
-  background: color-mix(in srgb, var(--accent) 70%, transparent);
-}
-
-.preview-frame__title {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ─── 预览/源码切换 ─── */
 .preview-frame__toggle {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  flex-shrink: 0;
+  gap: var(--tool-gap);
 }
 
 .preview-frame__toggle-btn {
-  padding: 3px 10px;
+  position: relative;
+  min-height: 42px;
+  padding: 4px 8px;
   border: none;
-  border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 14px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.preview-frame__toggle-btn:hover {
-  color: var(--text);
+.preview-frame__toggle-btn:hover { color: var(--text); }
+.preview-frame__toggle-btn[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+.preview-frame__toggle-btn[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  height: 2px;
+  background: currentColor;
+}
+.preview-frame__toggle-btn:focus-visible { outline-offset: -2px; }
+
+.preview-frame__lines {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.preview-frame__toggle-btn.is-active {
-  background: var(--accent-gradient);
-  color: #fff;
-}
-
-/* ─── 嵌在卡片里的紧凑形态（bare）───
-   去掉外框与标题牌，避免"卡片一层边框 + 展台一层边框"的双层嵌套；
-   列表仅保留画面，放大窗口提供源码操作。 */
 .preview-frame--bare {
-  border: none;
+  border: 0;
   border-radius: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
-.preview-frame--bare:hover {
-  border: none;
-  box-shadow: none;
-}
-
-/* 卡片里的画面：不描边，只留一层极浅的底，让生成组件的假浏览器外壳成为唯一"窗口" */
 .preview-frame--bare .preview-frame__stage {
-  border: none;
-  border-radius: 10px;
   padding: 0;
   background: var(--bg-card-hover);
-  /* 保留传入的预览高度，长作品在舞台内滚动，避免撑高整个列表。 */
-  overflow: auto;
   overscroll-behavior: contain;
   flex-shrink: 0;
   min-height: 0;
@@ -136,9 +83,7 @@
   position: relative;
   overflow: auto;
   padding: 12px;
-  background:
-    radial-gradient(circle at 12% 0%, var(--accent-glow), transparent 55%),
-    var(--bg);
+  background: var(--bg-card);
 }
 
 /* 生成组件基于视口单位排版时可能超出卡片，这里限制最大高度并提供滚动 */
@@ -169,31 +114,4 @@
 @keyframes preview-frame-shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
-}
-
-/* ─── 木牌式元信息 ─── */
-.preview-frame__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-card);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-}
-
-.preview-frame__hint {
-  opacity: 0.65;
-  text-transform: none;
-  letter-spacing: 0.02em;
-}
-
-/* 源码行数：展台木牌左侧的规格说明 */
-.preview-frame__lines {
-  flex-shrink: 0;
 }

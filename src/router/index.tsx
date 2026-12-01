@@ -4,7 +4,8 @@ import Layout from '@/components/Layout.tsx';
 import RequireAuth from '@/components/RequireAuth.tsx';
 import {
   ChatPage,
-  Credits,
+  DesignProjects,
+  DesignEditor,
   ForgotPassword,
   Gallery,
   History,
@@ -66,6 +67,14 @@ const routes = [
         lazy: lazyPage(ChatPage, true),
       },
       {
+        path: 'designs',
+        lazy: lazyPage(DesignProjects, true),
+      },
+      {
+        path: 'designs/:projectId',
+        lazy: lazyPage(DesignEditor, true),
+      },
+      {
         path: 'gallery',
         lazy: lazyPage(Gallery),
       },
@@ -80,10 +89,6 @@ const routes = [
       {
         path: 'history',
         lazy: lazyPage(History, true),
-      },
-      {
-        path: 'credits',
-        lazy: lazyPage(Credits, true),
       },
       {
         path: 'profile',

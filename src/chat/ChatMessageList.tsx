@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, type UIEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
@@ -6,26 +6,24 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { LivePreview } from '@/components/Preview/LivePreview';
 import type { ImageAttachment } from '@/api/attachments';
 import { useAuthStore } from '@/stores';
-import { AttachmentImage } from './AttachmentImage';
-import { PublishWorkButton } from './PublishWorkButton';
-import { SourceModal } from './SourceModal';
-import { FullscreenModal } from './FullscreenModal';
-import { COMPONENT_PROMPTS } from './componentPrompts';
-import { formatTime, parseAIReply } from './chatUtils';
-import type { ChatMessage } from './types';
+import { ChatAttachmentImage } from './ChatAttachmentImage';
+import { ChatWorkPublisher } from './ChatWorkPublisher';
+import { ChatSourceCodeModal } from './ChatSourceCodeModal';
+import { ChatFullscreenPreviewModal } from './ChatFullscreenPreviewModal';
+import { formatTime, parseChatReply } from './chatUtils';
+import type { ChatHistoryControls, ChatMessage } from './types';
 
-type ChatMessagesProps = {
+type ChatMessageListProps = {
   messages: ChatMessage[];
+  history: ChatHistoryControls;
   disabled: boolean;
   isSending: boolean;
   active: boolean;
   welcomeText: string;
   welcomeDescription: string;
-  showStarterPrompts: boolean;
   referenceMode: boolean;
   hasLastCode: boolean;
   imageUploading: boolean;
-  onSelectPrompt: (prompt: string) => void;
   onSelectImage: (attachment: ImageAttachment) => void;
   onPublishWork?: (
     workId: number,
@@ -33,27 +31,57 @@ type ChatMessagesProps = {
   ) => void;
 };
 
-/** 消息展示、历史截图入口与代码预览；输入草稿由 Chat 管理。 */
-export function ChatMessages({
-  messages, disabled, isSending, active, welcomeText, welcomeDescription,
-  showStarterPrompts, referenceMode, hasLastCode, imageUploading,
-  onSelectPrompt, onSelectImage, onPublishWork,
-}: ChatMessagesProps) {
+const markdownPlugins = [remarkGfm];
+const ChatReplyMarkdown = memo(function ChatReplyMarkdown({ markdown }: { markdown: string }) {
+  return (
+    <div className="chat__markdown">
+      <Markdown remarkPlugins={markdownPlugins}>{markdown}</Markdown>
+    </div>
+  );
+});
+
+function getVisibleMessage(node: HTMLDivElement) {
+  const top = node.getBoundingClientRect().top;
+  for (const message of node.querySelectorAll('.chat__message')) {
+    const rect = message.getBoundingClientRect();
+    if (rect.bottom > top) return { message, offset: rect.top - top };
+  }
+  return null;
+}
+
+/** 消息展示、历史截图入口与代码预览；输入草稿由 ChatSessionPanel 管理。 */
+export function ChatMessageList({
+  messages, history, disabled, isSending, active, welcomeText, welcomeDescription,
+  referenceMode, hasLastCode, imageUploading, onSelectImage, onPublishWork,
+}: ChatMessageListProps) {
   const user = useAuthStore((s) => s.user);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [canScroll, setCanScroll] = useState(false);
   const [viewingCode, setViewingCode] = useState<string | null>(null);
   const [fullscreenCode, setFullscreenCode] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | number | null>(null);
+  const streamingReply = isSending ? messages.at(-1) : undefined;
+  const position = useRef({ top: 0, followLatest: true, lastId: undefined as ChatMessage['id'] | undefined });
+  const olderAnchor = useRef<ReturnType<typeof getVisibleMessage>>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = messagesRef.current;
-    if (!node) {
-      return;
+    if (!node) return;
+    const anchor = olderAnchor.current;
+    const lastId = messages.at(-1)?.id;
+    if (anchor && history.status !== 'loading-older') {
+      if (history.status === 'ready' && node.contains(anchor.message)) {
+        const offset = anchor.message.getBoundingClientRect().top - node.getBoundingClientRect().top;
+        node.scrollTop += offset - anchor.offset;
+      }
+      olderAnchor.current = null;
+    } else if (position.current.lastId !== lastId || (isSending && position.current.followLatest)) {
+      node.scrollTop = node.scrollHeight;
     }
-
-    node.scrollTop = node.scrollHeight;
-  }, [messages]);
+    position.current.lastId = lastId;
+    position.current.top = node.scrollTop;
+  }, [history.status, isSending, messages]);
 
   useEffect(() => {
     const node = messagesRef.current;
@@ -63,15 +91,46 @@ export function ChatMessages({
 
     const handleScroll = () => {
       setShowScrollTop(node.scrollTop > 20);
+      setCanScroll(node.scrollHeight > node.clientHeight + 1);
     };
 
     handleScroll();
     node.addEventListener('scroll', handleScroll);
+    const observer = new ResizeObserver(() => {
+      if (position.current.followLatest && !olderAnchor.current) {
+        node.scrollTop = node.scrollHeight;
+        position.current.top = node.scrollTop;
+      }
+      handleScroll();
+    });
+    observer.observe(node);
+    for (const item of node.children) observer.observe(item);
 
     return () => {
+      observer.disconnect();
       node.removeEventListener('scroll', handleScroll);
     };
-  }, []);
+  }, [messages.length]);
+
+  const loadOlder = () => {
+    const node = messagesRef.current;
+    if (!node || !history.hasOlder || history.status === 'loading-older') return;
+    olderAnchor.current = getVisibleMessage(node);
+    void history.loadOlder();
+  };
+
+  const trackScroll = (event: UIEvent<HTMLDivElement>) => {
+    const node = event.currentTarget;
+    const { scrollTop, scrollHeight, clientHeight } = node;
+    const movedUp = scrollTop < position.current.top;
+    position.current.top = scrollTop;
+    position.current.followLatest = scrollHeight - clientHeight - scrollTop <= 64;
+    if (history.status === 'loading-older') {
+      olderAnchor.current = getVisibleMessage(node);
+    } else if (movedUp && scrollTop <= 80 && history.status === 'ready') {
+      loadOlder();
+    }
+  };
 
   const scrollToTop = () => {
     messagesRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -101,44 +160,61 @@ export function ChatMessages({
       <div
         className={`chat__messages${active ? '' : ' chat__messages--hidden'}`}
         ref={messagesRef}
+        onScroll={trackScroll}
+        role="region"
+        aria-label="对话消息"
+        tabIndex={0}
       >
-        {messages.length === 0 ? (
-          <div className="chat__welcome">
-            <div className="chat__welcome-badge">AI</div>
-            <h1 className="chat__welcome-title">{welcomeText}</h1>
-            <p className="chat__welcome-description">{welcomeDescription}</p>
-            {showStarterPrompts && !referenceMode && (
-              <div className="chat__starters">
-                <p className="chat__starter-guide">描述需求或上传截图 → AI 生成组件 → 预览与调整</p>
-                <div className="chat__starter-grid">
-                  {COMPONENT_PROMPTS.map((template) => (
-                    <button
-                      className="chat__starter"
-                      type="button"
-                      key={template.title}
-                      disabled={disabled || isSending}
-                      onClick={() => {
-                        onSelectPrompt(template.prompt);
-                      }}
-                    >
-                      <strong>{template.title}</strong><span>{template.desc}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="chat__starter-hint">
-                  选择一个起点，按你的需求修改后发送；也可以
-                  <Link to="/gallery">去作品广场引用作品</Link>。
-                </p>
-              </div>
+        {history.hasOlder && (
+          <div className="chat__history-control">
+            {history.status === 'loading-older' ? (
+              <span role="status">正在加载更早的消息…</span>
+            ) : (
+              <button
+                className="retry-button"
+                type="button"
+                onClick={loadOlder}
+              >
+                {history.status === 'older-error' ? '加载失败，重试' : '加载更早的消息'}
+              </button>
             )}
+          </div>
+        )}
+        {history.status === 'loading' ? (
+          <div
+            className="chat__history-control"
+            role="status"
+          >
+            正在加载会话消息…
+          </div>
+        ) : history.status === 'load-error' ? (
+          <div className="chat__history-control">
+            <button
+              className="retry-button"
+              type="button"
+              onClick={history.retry}
+            >
+              会话加载失败，重试
+            </button>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="chat__welcome">
+            <h1 className="chat__welcome-title">{welcomeText}</h1>
+            {welcomeDescription && <p className="chat__welcome-description">{welcomeDescription}</p>}
           </div>
         ) : (
           messages.map((message) => {
-            const reply = message.type === 'ai' ? parseAIReply(message.content) : null;
+            let reply = null;
+            if (message.type === 'ai' && !message.failed) {
+              // 结束后再提取源码，避免生成中的预览编译阻塞后续文本更新。
+              reply = message === streamingReply
+                ? { code: null, markdown: message.content }
+                : parseChatReply(message);
+            }
             const jsx = reply?.code;
             return (
               <article
-                className={`chat__message chat__message--${message.type}`}
+                className={`chat__message chat__message--${message.type} button-group-container`}
                 key={message.id}
               >
                 <div
@@ -151,7 +227,7 @@ export function ChatMessages({
                       nickname={user?.nickname}
                     />
                   ) : (
-                    '✦'
+                    <span className="chat__brand-mark" />
                   )}
                 </div>
                 <div className="chat__bubble">
@@ -166,7 +242,7 @@ export function ChatMessages({
                   ) : null}
                   {message.attachment ? (
                     <div className="chat__image-block">
-                      <AttachmentImage
+                      <ChatAttachmentImage
                         attachment={message.attachment}
                         className="chat__message-image"
                       />
@@ -187,7 +263,7 @@ export function ChatMessages({
                       <div className="chat__preview-container">
                         <LivePreview code={jsx} />
                       </div>
-                      <div className="chat__code-actions">
+                      <div className="chat__code-actions button-group">
                         <button
                           className="chat__code-btn"
                           onClick={() => setFullscreenCode(jsx)}
@@ -303,7 +379,7 @@ export function ChatMessages({
                             </svg>
                             <span>{message.savedWork.isPublic ? '已发布 · 撤回' : '发布到广场'}</span>
                           </button>
-                        ) : <PublishWorkButton
+                        ) : <ChatWorkPublisher
                           code={jsx}
                           messageId={message.id}
                           disabled={isSending}
@@ -312,9 +388,7 @@ export function ChatMessages({
                     </>
                   ) : null}
                   {reply?.markdown.trim() ? (
-                    <div className="chat__markdown">
-                      <Markdown remarkPlugins={[remarkGfm]}>{reply.markdown}</Markdown>
-                    </div>
+                    <ChatReplyMarkdown markdown={reply.markdown} />
                   ) : !reply && message.content ? (
                     <p className="chat__text">{message.content}</p>
                   ) : reply && !jsx && isSending ? (
@@ -331,28 +405,30 @@ export function ChatMessages({
                         className="chat__saved-work__mark"
                         aria-hidden="true"
                       >
-                        {message.savedWork.isPublic ? '✓' : '★'}
+                        ✓
                       </span>
                       <span className="chat__saved-work__text">
                         {message.savedWork.isPublic
                           ? `《${message.savedWork.title}》已发布到作品广场`
                           : `《${message.savedWork.title}》已记入你的作品（仅自己可见）`}
                       </span>
-                      <Link
-                        className="chat__saved-work__link"
-                        to={`/works/${message.savedWork.id}`}
-                      >
-                        查看
-                      </Link>
-                      {!message.savedWork.isPublic ? (
-                        <button
-                          className="chat__saved-work__publish"
-                          onClick={() => onPublishWork?.(message.savedWork!.id, true)}
-                          type="button"
+                      <div className="button-group">
+                        <Link
+                          className="chat__saved-work__link"
+                          to={`/works/${message.savedWork.id}`}
                         >
-                          确认发布
-                        </button>
-                      ) : null}
+                          查看
+                        </Link>
+                        {!message.savedWork.isPublic ? (
+                          <button
+                            className="chat__saved-work__publish"
+                            onClick={() => onPublishWork?.(message.savedWork!.id, true)}
+                            type="button"
+                          >
+                            确认发布
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
 
@@ -364,10 +440,11 @@ export function ChatMessages({
         )}
       </div>
 
-      {active && (
+      {active && canScroll && messages.length > 0 && (
         <button
           className="chat__scroll-button"
           onClick={showScrollTop ? scrollToTop : scrollToBottom}
+          aria-label={showScrollTop ? '回到对话顶部' : '跳到最新消息'}
           type="button"
         >
           {showScrollTop ? '↑' : '↓'}
@@ -375,7 +452,7 @@ export function ChatMessages({
       )}
 
       {viewingCode !== null && (
-        <SourceModal
+        <ChatSourceCodeModal
           code={viewingCode}
           copied={copiedId === 'modal'}
           onCopy={(code) => handleCopy(code, 'modal')}
@@ -384,7 +461,7 @@ export function ChatMessages({
       )}
 
       {fullscreenCode !== null && (
-        <FullscreenModal
+        <ChatFullscreenPreviewModal
           code={fullscreenCode}
           copied={copiedId === 'fullscreen'}
           onCopy={(code) => handleCopy(code, 'fullscreen')}

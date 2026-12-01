@@ -1,52 +1,37 @@
-/* ─── 作品广场 ───
-   版面意图：像一间纸本展厅 —— 页首是展签，控制台是一条细线下的检索栏，
-   卡片区是错落陈列，顶部导航悬停其上时透出纸张质感。 */
-
 .gallery-page {
-  padding-bottom: 5rem;
-  animation: gallery-fade 0.45s ease both;
-}
-
-@keyframes gallery-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ─── 展签（左右对称 padding，不再为右上角控制带留空档）─── */
-.gallery-hero {
-  padding: clamp(5.5rem, 11vw, 8rem) clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 2.5vw, 2rem);
-  background:
-    radial-gradient(ellipse 70% 90% at 15% 0%, var(--glow-color), transparent 70%),
-    linear-gradient(180deg, var(--bg-card-hover), transparent);
+  width: min(100%, 1240px);
+  margin: 0 auto;
+  padding: clamp(6rem, 8vw, 7.5rem) clamp(20px, 4vw, 40px) 5rem;
 }
 
 .gallery-hero__inner {
-  max-width: 1180px;
-  margin: 0 auto;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
-/* 页首主标题：视觉上仍是那行 mono 小字标签 */
-.gallery-hero__eyebrow {
-  margin: 0 0 1rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--accent);
+.gallery-hero__title {
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: clamp(1.8rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
 }
 
-.gallery-hero__desc {
-  max-width: 46em;
-  margin-top: 0;
-  font-size: clamp(0.88rem, 1.5vw, 0.98rem);
-  line-height: 1.85;
+.gallery-total,
+.gallery-summary {
   color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
+
+.gallery-summary { margin-top: 28px; }
 
 /* ─── 结果栏：紧贴导航栏，排序在左、统计与开关在右 ─── */
 .gallery-bar {
-  padding: 14px clamp(1.25rem, 4vw, 3rem) 0;
+  margin-top: 24px;
 }
 
 .gallery-bar__inner {
@@ -57,102 +42,61 @@
   gap: 10px 18px;
   max-width: 1180px;
   margin: 0 auto;
-  padding-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 
 .gallery-bar__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
   margin-left: auto;
 }
 
-.gallery-bar__stats {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
-}
-
-.gallery-bar__stats b {
-  font-weight: 600;
-  color: var(--text);
-}
-
 .gallery-bar__query {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gallery-bar__clear,
+.gallery-bar__mine {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 0 6px 6px 0;
-  background: var(--accent-glow);
-  color: var(--text);
-  font-size: 12.5px;
-}
-
-.gallery-bar__clear {
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
+  min-height: 36px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-body);
-  font-size: 11px;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.gallery-bar__clear:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.gallery-bar__mine {
-  padding: 6px 13px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   text-decoration: none;
-  white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
 }
 
-.gallery-bar__mine:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
+.gallery-bar__clear:hover, .gallery-bar__mine:hover { color: var(--accent); }
 
 /* 实时预览开关 */
 .gallery-bar__preview {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
+  padding: 5px 0;
+  min-height: 36px;
+  border: none;
+  background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.16s ease, border-color 0.16s ease;
 }
 
-.gallery-bar__preview:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
+.gallery-bar__preview:hover { color: var(--text); }
 
-.gallery-bar__preview.is-on {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
+.gallery-bar__preview.is-on { color: var(--accent); }
 
 .gallery-bar__switch {
   position: relative;
@@ -178,80 +122,55 @@
 
 .gallery-bar__preview.is-on .gallery-bar__switch {
   border-color: transparent;
-  background: var(--accent-gradient);
+  background: var(--accent);
 }
 
 .gallery-bar__preview.is-on .gallery-bar__thumb {
   transform: translateX(11px);
-  background: #fff;
+  background: var(--on-accent);
 }
 
 .gallery-sort {
   display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
+  align-items: center;
+  gap: var(--tool-gap);
 }
 
 .gallery-sort__btn {
-  padding: 5px 15px;
-  border: none;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 14px;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
 }
 
-.gallery-sort__btn:hover {
-  color: var(--text);
-}
-
+.gallery-sort__btn:hover { color: var(--text); }
 .gallery-sort__btn.is-active {
-  background: var(--accent-gradient);
-  color: #fff;
+  background: var(--accent-glow);
+  color: var(--accent);
+  font-weight: 600;
 }
 
-/* ─── 结果区 ─── */
 .gallery-results {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.25rem, 4vw, 3rem) 0;
-  scroll-margin-top: 6.5rem;
+  padding-top: 24px;
+  scroll-margin-top: 78px;
 }
 
-/* 规整网格，卡片不错落：四列（≥1280px）/ 三列 / 两列 / 单列。
-   列数偏多是有意的——预览画面里的组件多是自然宽度，格子太宽会在右侧留一大片空。 */
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(28px, 3vw, 46px) clamp(18px, 2.2vw, 30px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 36px 24px;
   align-items: start;
 }
+.gallery-grid--compact { row-gap: 20px; }
 
-@media (max-width: 1280px) {
-  .gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 980px) {
-  .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .gallery-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.gallery-grid--compact {
-  gap: 18px;
+@media (max-width: 600px) {
+  .gallery-bar__meta { margin-left: 0; }
+  .gallery-bar__inner { gap: 4px 16px; }
+  .gallery-bar__query { flex-basis: 100%; }
 }
 
 /* ─── 骨架屏 ─── */
@@ -259,10 +178,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--bg-card);
 }
 
 .work-skeleton__stage {
@@ -319,9 +234,9 @@
   margin-top: 6px;
   padding: 9px 22px;
   border: none;
-  border-radius: 999px;
-  background: var(--accent-gradient);
-  color: #fff;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--font-body);
   font-size: 13px;
   text-decoration: none;
@@ -336,11 +251,8 @@
 
 /* ─── 分页 ─── */
 .gallery-pager {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 18px;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+  margin-top: 20px;
   padding-top: 22px;
   border-top: 1px solid var(--border);
 }

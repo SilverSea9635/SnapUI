@@ -7,9 +7,32 @@
 .model-entry__heading span { font-size: 11px; color: var(--accent); background: var(--accent-glow); border-radius: 6px; padding: 3px 8px; }
 .model-entry p { font-size: 13px; color: var(--text-secondary); line-height: 1.8; overflow-wrap: anywhere; }
 .model-entry__key { margin-top: 8px; font-family: var(--font-mono); }
-.model-entry__actions { display: flex; gap: 14px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
-.model-entry__actions button:not(.auth-form__btn), .model-manager .auth-card__error button { border: none; background: transparent; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 0; }
+.model-entry__actions { margin-top: 12px; }
+.model-entry__button {
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.model-entry__button:hover:enabled { background: var(--bg-card-hover); border-color: var(--text-secondary); }
+.model-entry__button--danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+.model-entry__button--danger:hover:enabled {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+.model-entry__actions .auth-form__btn { margin-top: 0; }
 .model-entry__actions button:disabled { opacity: 0.5; cursor: not-allowed; }
 .model-manager__default { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
 .model-manager__default input { accent-color: var(--accent); }
 @media (max-width: 700px) { .model-manager { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) {
+  .model-entry__button { min-height: 44px; }
+}

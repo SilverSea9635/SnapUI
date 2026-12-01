@@ -4,6 +4,7 @@ export type ChatMessage = {
   id: string | number;
   type: 'user' | 'ai';
   content: string;
+  failed?: boolean;
   time: Date | number | string;
   attachment?: ImageAttachment;
   imageUnavailable?: boolean;
@@ -13,12 +14,20 @@ export type ChatMessage = {
   savedWork?: { id: number; title: string; isPublic: boolean };
 };
 
+export type ChatHistoryStatus = 'ready' | 'loading' | 'load-error' | 'loading-older' | 'older-error';
+
+export type ChatHistoryControls = {
+  status: ChatHistoryStatus;
+  hasOlder: boolean;
+  loadOlder: () => Promise<void>;
+  retry: () => void;
+};
+
 export type ChatComposePayload = {
   text: string;
   attachment?: ImageAttachment;
   refreshImageDescription?: boolean;
   mode?: 'new' | 'adjust';
-  model?: string;
   modelProfileId?: string;
   /** 引用调整：要二次调整的来源作品 */
   referenceWorkId?: number;
@@ -35,6 +44,7 @@ export type ReferenceContext = {
 
 export type ChatRouteState = {
   prompt?: string;
+  attachment?: ImageAttachment;
   conversationId?: string;
   reference?: ReferenceContext;
 } | null;

@@ -1,4 +1,5 @@
 import { del, get, patch, post } from '@/utils/request';
+import type { DesignManifest } from '@/design/types';
 
 /** 作品作者精简信息 */
 export type WorkAuthor = {
@@ -23,6 +24,9 @@ export type Work = {
   title: string;
   description: string;
   sourceCode: string;
+  kind?: 'code' | 'design';
+  manifest?: DesignManifest;
+  versionId?: string;
   tags: string[];
   isPublic: boolean;
   previewImage: string | null;

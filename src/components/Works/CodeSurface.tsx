@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useUIStore } from '@/stores/ui';
 import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 import 'highlight.js/styles/github-dark.css';
@@ -15,6 +16,7 @@ type Props = {
 
 /** 只读代码展示：等宽字体 + 语法高亮 + 一键复制 */
 export function CodeSurface({ code, language = 'typescript', maxHeight }: Props) {
+  const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -31,28 +33,32 @@ export function CodeSurface({ code, language = 'typescript', maxHeight }: Props)
     }
   })();
 
-  const handleCopy = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    const button = event.currentTarget;
+  const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      button.dataset.copied = 'true';
-      button.textContent = '已复制';
+      setCopied(true);
       if (copiedTimer.current) window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => {
-        button.dataset.copied = 'false';
-        button.textContent = '复制';
-      }, 1800);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      button.textContent = '复制失败';
+      setCopied(false);
+      useUIStore.getState().showToast('error', '复制失败，请选中代码后手动复制。');
     }
   };
 
   return (
     <div className="code-surface">
-      <button className="code-surface__copy" onClick={handleCopy} type="button">
-        复制
+      <button
+        className="code-surface__copy"
+        data-copied={copied}
+        onClick={handleCopy}
+        type="button"
+      >
+        {copied ? '已复制' : '复制'}
       </button>
-      <pre className="code-surface__pre" style={maxHeight ? { maxHeight } : undefined}>
+      <pre
+        className="code-surface__pre"
+        style={maxHeight ? { maxHeight } : undefined}
+      >
         <code dangerouslySetInnerHTML={{ __html: highlighted }} />
       </pre>
     </div>

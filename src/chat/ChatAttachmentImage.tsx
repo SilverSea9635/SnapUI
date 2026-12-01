@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { fetchImageAttachment, type ImageAttachment } from '@/api/attachments';
 
-function ImageView({ attachment, className }: { attachment: ImageAttachment; className?: string }) {
+function RefreshableAttachmentImage({ attachment, className }: { attachment: ImageAttachment; className?: string }) {
   const [ url, setUrl ] = useState(attachment.url);
   const [ failed, setFailed ] = useState(false);
   const refreshed = useRef(false);
@@ -27,8 +27,8 @@ function ImageView({ attachment, className }: { attachment: ImageAttachment; cla
          />;
 }
 
-export function AttachmentImage(props: { attachment: ImageAttachment; className?: string }) {
-  return <ImageView
+export function ChatAttachmentImage(props: { attachment: ImageAttachment; className?: string }) {
+  return <RefreshableAttachmentImage
     key={ `${ props.attachment.id }:${ props.attachment.url }` }
     { ... props }
          />;
